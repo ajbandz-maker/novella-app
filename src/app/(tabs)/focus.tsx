@@ -6,10 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pause, Square, X, BookOpen } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Canvas, Circle, Path, Skia } from '@shopify/react-native-skia';
+import Svg, { Circle } from 'react-native-svg';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  useAnimatedProps,
   withTiming,
   runOnJS,
   FadeIn,
@@ -25,7 +26,9 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const NOVELLA_BG = 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_bg_1767653785065_019b9060-3de9-7198-aa4e-d69e4272c65e.png';
 
 const TIMER_OPTIONS = [30, 60, 90, 120] as const;
-type TimerOption = typeof TIMER_OPTIONS[number];
+type TimerOption = (typeof TIMER_OPTIONS)[number];
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export default function FocusScreen() {
   const insets = useSafeAreaInsets();
@@ -34,9 +37,7 @@ export default function FocusScreen() {
   // Store selectors
   const evolutionStage = useNovellaStore((s) => s.evolutionStage);
   const isFocusMode = useNovellaStore((s) => s.isFocusMode);
-  const focusTimerMinutes = useNovellaStore((s) => s.focusTimerMinutes);
   const focusStartTime = useNovellaStore((s) => s.focusStartTime);
-  const activeSession = useNovellaStore((s) => s.activeSession);
   const currentBook = useNovellaStore((s) => {
     const bookId = s.currentBookId;
     return bookId ? s.books.find((b) => b.id === bookId) : null;
@@ -58,6 +59,12 @@ export default function FocusScreen() {
   const backgroundOpacity = useSharedValue(1);
   const ringProgress = useSharedValue(0);
 
+  // Progress ring dimensions
+  const ringSize = SCREEN_WIDTH * 0.85;
+  const ringRadius = (ringSize / 2) - 15;
+  const ringCenter = ringSize / 2;
+  const circumference = 2 * Math.PI * ringRadius;
+
   // Timer logic
   useEffect(() => {
     if (isFocusMode && focusStartTime) {
@@ -68,11 +75,13 @@ export default function FocusScreen() {
         // Update ring progress
         if (selectedTimer !== 'free') {
           const targetSeconds = selectedTimer * 60;
-          ringProgress.value = Math.min(1, elapsed / targetSeconds);
+          const progress = Math.min(1, elapsed / targetSeconds);
+          ringProgress.value = withTiming(progress, { duration: 500 });
         } else {
           // Free read: one revolution per 20 minutes
           const twentyMinutes = 20 * 60;
-          ringProgress.value = (elapsed % twentyMinutes) / twentyMinutes;
+          const progress = (elapsed % twentyMinutes) / twentyMinutes;
+          ringProgress.value = withTiming(progress, { duration: 500 });
         }
       }, 1000);
 
@@ -151,23 +160,9 @@ export default function FocusScreen() {
     opacity: backgroundOpacity.value,
   }));
 
-  // Progress ring dimensions
-  const ringSize = SCREEN_WIDTH * 0.85;
-  const ringRadius = ringSize / 2 - 15;
-  const ringCenter = ringSize / 2;
-
-  // Create arc path for progress ring
-  const createArcPath = (progress: number) => {
-    const path = Skia.Path.Make();
-    const startAngle = -90;
-    const sweepAngle = 360 * progress;
-    path.addArc(
-      { x: 15, y: 15, width: ringSize - 30, height: ringSize - 30 },
-      startAngle,
-      sweepAngle
-    );
-    return path;
-  };
+  const animatedCircleProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - ringProgress.value),
+  }));
 
   return (
     <View className="flex-1 bg-black">
@@ -213,9 +208,11 @@ export default function FocusScreen() {
                       selectedTimer === option ? 'bg-purple-600' : 'bg-white/10'
                     }`}
                   >
-                    <Text className={`text-lg font-bold ${
-                      selectedTimer === option ? 'text-white' : 'text-white/60'
-                    }`}>
+                    <Text
+                      className={`text-lg font-bold ${
+                        selectedTimer === option ? 'text-white' : 'text-white/60'
+                      }`}
+                    >
                       {option}m
                     </Text>
                   </Pressable>
@@ -226,19 +223,18 @@ export default function FocusScreen() {
                     selectedTimer === 'free' ? 'bg-purple-600' : 'bg-white/10'
                   }`}
                 >
-                  <Text className={`text-lg font-bold ${
-                    selectedTimer === 'free' ? 'text-white' : 'text-white/60'
-                  }`}>
+                  <Text
+                    className={`text-lg font-bold ${
+                      selectedTimer === 'free' ? 'text-white' : 'text-white/60'
+                    }`}
+                  >
                     Free
                   </Text>
                 </Pressable>
               </View>
 
               {/* Start Button */}
-              <Pressable
-                onPress={handleStartSession}
-                className="mt-8 overflow-hidden rounded-full"
-              >
+              <Pressable onPress={handleStartSession} className="mt-8 overflow-hidden rounded-full">
                 <LinearGradient
                   colors={['#9B59B6', '#FFD700']}
                   start={{ x: 0, y: 0 }}
@@ -254,26 +250,37 @@ export default function FocusScreen() {
             <GestureDetector gesture={longPressGesture}>
               <View className="items-center">
                 {/* Progress Ring */}
-                <View style={{ width: ringSize, height: ringSize }} className="items-center justify-center">
-                  <Canvas style={{ width: ringSize, height: ringSize, position: 'absolute' }}>
+                <View
+                  style={{ width: ringSize, height: ringSize }}
+                  className="items-center justify-center"
+                >
+                  <Svg
+                    width={ringSize}
+                    height={ringSize}
+                    style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}
+                  >
                     {/* Background ring */}
                     <Circle
                       cx={ringCenter}
                       cy={ringCenter}
                       r={ringRadius}
-                      style="stroke"
+                      stroke="rgba(255,255,255,0.1)"
                       strokeWidth={4}
-                      color="rgba(255,255,255,0.1)"
+                      fill="transparent"
                     />
                     {/* Progress ring */}
-                    <Path
-                      path={createArcPath(ringProgress.value)}
-                      style="stroke"
+                    <AnimatedCircle
+                      cx={ringCenter}
+                      cy={ringCenter}
+                      r={ringRadius}
+                      stroke="#FFD700"
                       strokeWidth={6}
-                      color="#FFD700"
-                      strokeCap="round"
+                      fill="transparent"
+                      strokeLinecap="round"
+                      strokeDasharray={circumference}
+                      animatedProps={animatedCircleProps}
                     />
-                  </Canvas>
+                  </Svg>
 
                   {/* Companion in center */}
                   <NovellaCompanion
@@ -310,9 +317,7 @@ export default function FocusScreen() {
           onPress={() => setShowControls(false)}
         >
           <View className="bg-gray-900/95 rounded-3xl p-8 mx-8">
-            <Text className="text-white text-xl font-bold text-center mb-6">
-              Session Controls
-            </Text>
+            <Text className="text-white text-xl font-bold text-center mb-6">Session Controls</Text>
             <View className="flex-row gap-4">
               <Pressable
                 onPress={handlePause}
@@ -341,13 +346,8 @@ export default function FocusScreen() {
         onRequestClose={() => setShowEndModal(false)}
       >
         <View className="flex-1 bg-black/80 justify-end">
-          <View
-            className="bg-gray-900 rounded-t-3xl p-6"
-            style={{ paddingBottom: insets.bottom + 20 }}
-          >
-            <Text className="text-white text-2xl font-bold text-center mb-2">
-              Session Complete!
-            </Text>
+          <View className="bg-gray-900 rounded-t-3xl p-6" style={{ paddingBottom: insets.bottom + 20 }}>
+            <Text className="text-white text-2xl font-bold text-center mb-2">Session Complete!</Text>
             <Text className="text-white/60 text-center mb-6">
               You read for {formatTime(elapsedSeconds)}
             </Text>
@@ -369,10 +369,7 @@ export default function FocusScreen() {
               >
                 <Text className="text-white text-center font-medium">Cancel</Text>
               </Pressable>
-              <Pressable
-                onPress={handleConfirmFinish}
-                className="flex-1 overflow-hidden rounded-2xl"
-              >
+              <Pressable onPress={handleConfirmFinish} className="flex-1 overflow-hidden rounded-2xl">
                 <LinearGradient
                   colors={['#9B59B6', '#FFD700']}
                   start={{ x: 0, y: 0 }}

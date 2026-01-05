@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Star, BookOpen, Calendar } from 'lucide-react-native';
 import { Image } from 'expo-image';
-import { Canvas, Circle, BlurMask } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   useSharedValue,
@@ -31,6 +30,14 @@ interface StarPosition {
   book: Book;
 }
 
+interface BackgroundStar {
+  id: number;
+  x: number;
+  y: number;
+  size: number;
+  opacity: number;
+}
+
 export default function SkyScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -44,13 +51,24 @@ export default function SkyScreen() {
 
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
 
+  // Generate background stars (memoized)
+  const backgroundStars = useMemo<BackgroundStar[]>(() => {
+    return Array.from({ length: 100 }, (_, i) => ({
+      id: i,
+      x: Math.random() * SCREEN_WIDTH,
+      y: Math.random() * SCREEN_HEIGHT,
+      size: Math.random() * 2 + 1,
+      opacity: Math.random() * 0.5 + 0.1,
+    }));
+  }, []);
+
   // Generate star positions for finished books
   const starPositions = useMemo<StarPosition[]>(() => {
     const padding = 60;
     const usableWidth = SCREEN_WIDTH - padding * 2;
     const usableHeight = SCREEN_HEIGHT - 250;
 
-    return finishedBooks.map((book, index) => {
+    return finishedBooks.map((book) => {
       // Create a pseudo-random but deterministic position based on book ID
       const hash = book.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
       const x = padding + (hash % usableWidth);
@@ -93,17 +111,21 @@ export default function SkyScreen() {
       />
 
       {/* Background stars */}
-      <Canvas style={StyleSheet.absoluteFillObject}>
-        {Array.from({ length: 100 }).map((_, i) => (
-          <Circle
-            key={`bg-star-${i}`}
-            cx={Math.random() * SCREEN_WIDTH}
-            cy={Math.random() * SCREEN_HEIGHT}
-            r={Math.random() * 1.5 + 0.5}
-            color={`rgba(255, 255, 255, ${Math.random() * 0.5 + 0.1})`}
+      <View style={StyleSheet.absoluteFillObject}>
+        {backgroundStars.map((star) => (
+          <View
+            key={`bg-star-${star.id}`}
+            className="absolute bg-white rounded-full"
+            style={{
+              left: star.x,
+              top: star.y,
+              width: star.size,
+              height: star.size,
+              opacity: star.opacity,
+            }}
           />
         ))}
-      </Canvas>
+      </View>
 
       {/* Content */}
       <View style={{ paddingTop: insets.top }} className="flex-1">
@@ -293,35 +315,69 @@ function AnimatedStar({ star, index, onPress }: AnimatedStarProps) {
         height: star.size * 2,
       }}
     >
-      <Animated.View style={[{ flex: 1 }, animatedStyle]}>
-        <Canvas style={{ flex: 1 }}>
-          {/* Outer glow */}
-          <Circle
-            cx={star.size}
-            cy={star.size}
-            r={star.size}
-            color="#FFD70040"
-          >
-            <BlurMask blur={8} style="normal" />
-          </Circle>
-          {/* Inner bright core */}
-          <Circle
-            cx={star.size}
-            cy={star.size}
-            r={star.size * 0.5}
-            color="#FFD700"
-          >
-            <BlurMask blur={2} style="solid" />
-          </Circle>
-          {/* White center */}
-          <Circle
-            cx={star.size}
-            cy={star.size}
-            r={star.size * 0.2}
-            color="#FFFFFF"
-          />
-        </Canvas>
+      <Animated.View style={[styles.starContainer, animatedStyle]}>
+        {/* Outer glow */}
+        <View
+          style={[
+            styles.starGlow,
+            {
+              width: star.size * 2,
+              height: star.size * 2,
+              borderRadius: star.size,
+            },
+          ]}
+        />
+        {/* Inner bright core */}
+        <View
+          style={[
+            styles.starCore,
+            {
+              width: star.size,
+              height: star.size,
+              borderRadius: star.size / 2,
+            },
+          ]}
+        />
+        {/* White center */}
+        <View
+          style={[
+            styles.starCenter,
+            {
+              width: star.size * 0.4,
+              height: star.size * 0.4,
+              borderRadius: star.size * 0.2,
+            },
+          ]}
+        />
       </Animated.View>
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  starContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starGlow: {
+    position: 'absolute',
+    backgroundColor: 'rgba(255, 215, 0, 0.25)',
+    shadowColor: '#FFD700',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 12,
+  },
+  starCore: {
+    position: 'absolute',
+    backgroundColor: '#FFD700',
+    shadowColor: '#FFD700',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+  },
+  starCenter: {
+    position: 'absolute',
+    backgroundColor: '#FFFFFF',
+  },
+});

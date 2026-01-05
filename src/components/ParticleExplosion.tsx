@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
-import { Canvas, Circle, Group, BlurMask } from '@shopify/react-native-skia';
+import { Dimensions, StyleSheet, Platform, View } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -85,43 +84,54 @@ export function ParticleExplosion({
 
   if (!isActive) return null;
 
+  // Use simple View-based particles for all platforms (Skia has issues on web)
   return (
     <Animated.View style={[styles.container, animatedStyle]} pointerEvents="none">
-      <Canvas style={styles.canvas}>
-        {particles.map((particle) => (
-          <AnimatedParticle key={particle.id} particle={particle} progress={progress} />
-        ))}
-      </Canvas>
+      {particles.map((particle) => (
+        <AnimatedParticleView
+          key={particle.id}
+          particle={particle}
+          progress={progress}
+        />
+      ))}
     </Animated.View>
   );
 }
 
-interface AnimatedParticleProps {
+interface AnimatedParticleViewProps {
   particle: Particle;
   progress: Animated.SharedValue<number>;
 }
 
-function AnimatedParticle({ particle, progress }: AnimatedParticleProps) {
-  const x = particle.x + particle.vx * progress.value;
-  const y = particle.y + particle.vy * progress.value + 100 * progress.value * progress.value;
-  const currentSize = particle.size * (1 - progress.value * 0.5);
-  const currentOpacity = 1 - progress.value;
+function AnimatedParticleView({ particle, progress }: AnimatedParticleViewProps) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const x = particle.x + particle.vx * progress.value;
+    const y = particle.y + particle.vy * progress.value + 100 * progress.value * progress.value;
+    const currentSize = particle.size * (1 - progress.value * 0.5);
+    const currentOpacity = 1 - progress.value;
 
-  return (
-    <Group opacity={currentOpacity}>
-      <Circle cx={x} cy={y} r={currentSize} color={particle.color}>
-        <BlurMask blur={2} style="solid" />
-      </Circle>
-    </Group>
-  );
+    return {
+      position: 'absolute',
+      left: x - currentSize / 2,
+      top: y - currentSize / 2,
+      width: currentSize,
+      height: currentSize,
+      borderRadius: currentSize / 2,
+      backgroundColor: particle.color,
+      opacity: currentOpacity,
+      shadowColor: particle.color,
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.8,
+      shadowRadius: 4,
+    };
+  });
+
+  return <Animated.View style={animatedStyle} />;
 }
 
 const styles = StyleSheet.create({
   container: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 100,
-  },
-  canvas: {
-    flex: 1,
   },
 });
