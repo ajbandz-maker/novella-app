@@ -3,7 +3,7 @@ import { View, Text, TextInput, Pressable, StyleSheet, FlatList, ActivityIndicat
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Search, BookOpen, Plus, Check, ChevronLeft, Star } from 'lucide-react-native';
+import { Search, BookOpen, Plus, Check, ChevronLeft } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -48,18 +48,15 @@ export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  // Store selectors
   const books = useNovellaStore((s) => s.books);
   const currentBookId = useNovellaStore((s) => s.currentBookId);
   const addBook = useNovellaStore((s) => s.addBook);
   const setCurrentBook = useNovellaStore((s) => s.setCurrentBook);
   const finishBook = useNovellaStore((s) => s.finishBook);
 
-  // Local state
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
 
-  // Search query
   const { data: searchResults, isLoading: isSearchLoading, refetch } = useQuery({
     queryKey: ['bookSearch', searchQuery],
     queryFn: () => searchBooks(searchQuery),
@@ -111,9 +108,7 @@ export default function LibraryScreen() {
       <Animated.View entering={FadeInDown.delay(index * 50)}>
         <Pressable
           onPress={() => handleSelectBook(item)}
-          className={`flex-row p-4 rounded-2xl mb-3 ${
-            isSelected ? 'bg-purple-600/30' : 'bg-white/5'
-          }`}
+          className={`flex-row p-4 rounded-2xl mb-3 ${isSelected ? 'bg-purple-600/30' : 'bg-white/5'}`}
         >
           <Image
             source={{ uri: item.coverUrl }}
@@ -213,9 +208,49 @@ export default function LibraryScreen() {
     );
   };
 
+  const ListHeaderComponent = readingBooks.length > 0 ? (
+    <View className="mb-2">
+      <Text className="text-white/60 text-sm font-medium mb-3">CURRENTLY READING</Text>
+    </View>
+  ) : null;
+
+  const ListEmptyComponent = (
+    <View className="items-center py-20">
+      <BookOpen size={64} color="#9B59B6" />
+      <Text className="text-white text-lg font-semibold mt-6">Your library is empty</Text>
+      <Text className="text-white/50 text-center mt-2 px-8">
+        Add books to track your reading progress and earn Stardust!
+      </Text>
+      <Pressable
+        onPress={() => setIsSearching(true)}
+        className="mt-6 overflow-hidden rounded-2xl"
+      >
+        <LinearGradient
+          colors={['#9B59B6', '#FFD700']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ paddingHorizontal: 32, paddingVertical: 16 }}
+        >
+          <Text className="text-white font-bold">Add Your First Book</Text>
+        </LinearGradient>
+      </Pressable>
+    </View>
+  );
+
+  const SearchEmptyComponent = searchQuery ? (
+    <View className="items-center py-12">
+      <BookOpen size={48} color="#666" />
+      <Text className="text-white/40 mt-4">No results found</Text>
+    </View>
+  ) : (
+    <View className="items-center py-12">
+      <Search size={48} color="#666" />
+      <Text className="text-white/40 mt-4">Search for a book to add</Text>
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-black">
-      {/* Background */}
       <LinearGradient
         colors={['#0a0a1a', '#1a0a2e', '#0f0f23']}
         style={StyleSheet.absoluteFillObject}
@@ -224,7 +259,6 @@ export default function LibraryScreen() {
       />
 
       <View style={{ paddingTop: insets.top }} className="flex-1">
-        {/* Header */}
         <View className="flex-row items-center px-4 py-3">
           <Pressable onPress={() => router.back()} className="p-2 mr-2">
             <ChevronLeft size={24} color="#fff" />
@@ -243,9 +277,7 @@ export default function LibraryScreen() {
         </View>
 
         {isSearching ? (
-          // Search Mode
           <View className="flex-1 px-4">
-            {/* Search Input */}
             <View className="flex-row items-center bg-white/10 rounded-2xl px-4 py-3 mb-4">
               <Search size={20} color="#666" />
               <TextInput
@@ -260,7 +292,6 @@ export default function LibraryScreen() {
               />
             </View>
 
-            {/* Search Button */}
             <Pressable
               onPress={handleSearch}
               className="bg-purple-600 py-3 rounded-2xl mb-4"
@@ -268,7 +299,6 @@ export default function LibraryScreen() {
               <Text className="text-white text-center font-semibold">Search</Text>
             </Pressable>
 
-            {/* Results */}
             {isSearchLoading ? (
               <View className="flex-1 items-center justify-center">
                 <ActivityIndicator size="large" color="#9B59B6" />
@@ -280,23 +310,10 @@ export default function LibraryScreen() {
                 keyExtractor={(item) => item.id}
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
-                ListEmptyComponent={
-                  searchQuery ? (
-                    <View className="items-center py-12">
-                      <BookOpen size={48} color="#666" />
-                      <Text className="text-white/40 mt-4">No results found</Text>
-                    </View>
-                  ) : (
-                    <View className="items-center py-12">
-                      <Search size={48} color="#666" />
-                      <Text className="text-white/40 mt-4">Search for a book to add</Text>
-                    </View>
-                  )
-                }
+                ListEmptyComponent={SearchEmptyComponent}
               />
             )}
 
-            {/* Cancel Button */}
             <Pressable
               onPress={() => {
                 setIsSearching(false);
@@ -309,46 +326,14 @@ export default function LibraryScreen() {
             </Pressable>
           </View>
         ) : (
-          // Library View
           <FlatList
             data={[...readingBooks, ...finishedBooks]}
             renderItem={renderBookItem}
             keyExtractor={(item) => item.id}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 100 }}
-            ListHeaderComponent={
-              readingBooks.length > 0 ? (
-                <View className="mb-2">
-                  <Text className="text-white/60 text-sm font-medium mb-3">
-                    CURRENTLY READING
-                  </Text>
-                </View>
-              ) : null
-            }
-            ListEmptyComponent={
-              <View className="items-center py-20">
-                <BookOpen size={64} color="#9B59B6" />
-                <Text className="text-white text-lg font-semibold mt-6">
-                  Your library is empty
-                </Text>
-                <Text className="text-white/50 text-center mt-2 px-8">
-                  Add books to track your reading progress and earn Stardust!
-                </Text>
-                <Pressable
-                  onPress={() => setIsSearching(true)}
-                  className="mt-6 overflow-hidden rounded-2xl"
-                >
-                  <LinearGradient
-                    colors={['#9B59B6', '#FFD700']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ paddingHorizontal: 32, paddingVertical: 16 }}
-                  >
-                    <Text className="text-white font-bold">Add Your First Book</Text>
-                  </LinearGradient>
-                </Pressable>
-              </View>
-            }
+            ListHeaderComponent={ListHeaderComponent}
+            ListEmptyComponent={ListEmptyComponent}
           />
         )}
       </View>

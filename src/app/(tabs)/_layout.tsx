@@ -22,18 +22,27 @@ export default function TabLayout() {
           height: 60 + (insets.bottom > 0 ? insets.bottom : 8),
         },
         tabBarBackground: () => (
-          <BlurView
-            intensity={80}
-            tint="dark"
+          <View
             style={{
               position: 'absolute',
               top: 0,
               left: 0,
               right: 0,
               bottom: 0,
-              backgroundColor: Platform.OS === 'web' ? 'rgba(10, 10, 26, 0.85)' : 'transparent',
             }}
           >
+            <BlurView
+              intensity={80}
+              tint="dark"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: Platform.OS === 'web' ? 'rgba(10, 10, 26, 0.85)' : 'transparent',
+              }}
+            />
             <View
               style={{
                 position: 'absolute',
@@ -46,7 +55,7 @@ export default function TabLayout() {
                 borderTopColor: 'rgba(155, 89, 182, 0.2)',
               }}
             />
-          </BlurView>
+          </View>
         ),
         tabBarActiveTintColor: '#FFD700',
         tabBarInactiveTintColor: '#888',

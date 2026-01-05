@@ -43,5 +43,13 @@ A cosmic reading companion app where users evolve their companion "Novella" thro
 - Zustand for state management
 - AsyncStorage for persistence
 - React Native Reanimated for animations
-- React Native Skia for particle effects
+- React Native SVG for progress rings and app icon
 - Google Books API for library search
+
+## Debug Features
+- Tap "Stage X / 5" on home screen to open debug menu
+- Force evolve to test evolution animations
+- Jump to any stage instantly
+- Add XP manually (+100 or +500)
+- Reset all progress
+- Preview app icon
