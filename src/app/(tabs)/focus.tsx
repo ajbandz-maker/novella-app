@@ -193,7 +193,7 @@ export default function FocusScreen() {
         </View>
 
         {/* Main Focus Area */}
-        <View className="flex-1 items-center justify-center">
+        <View className="flex-1 items-center justify-center" style={{ marginBottom: 40 }}>
           {!isFocusMode ? (
             // Timer Selection
             <Animated.View entering={FadeIn} className="items-center">
@@ -234,7 +234,7 @@ export default function FocusScreen() {
               </View>
 
               {/* Start Button */}
-              <Pressable onPress={handleStartSession} className="mt-8 overflow-hidden rounded-full">
+              <Pressable onPress={handleStartSession} className="mt-4 overflow-hidden rounded-full">
                 <LinearGradient
                   colors={['#9B59B6', '#FFD700']}
                   start={{ x: 0, y: 0 }}
