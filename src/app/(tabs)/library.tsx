@@ -279,7 +279,7 @@ export default function LibraryScreen() {
                 renderItem={renderSearchResult}
                 keyExtractor={(item) => item.id}
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+                contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
                 ListEmptyComponent={
                   searchQuery ? (
                     <View className="items-center py-12">

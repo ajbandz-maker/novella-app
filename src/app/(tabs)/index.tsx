@@ -196,13 +196,13 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Companion Area */}
-        <View className="flex-1 items-center justify-center">
+        {/* Companion Area - adjusted for tab bar overlay */}
+        <View className="flex-1 items-center justify-center" style={{ marginBottom: 80 }}>
           <NovellaCompanion evolutionStage={evolutionStage} />
 
           {/* Evolve Button */}
           {canEvolve && (
-            <Animated.View entering={FadeIn} exiting={FadeOut} className="absolute bottom-20">
+            <Animated.View entering={FadeIn} exiting={FadeOut} className="absolute bottom-8">
               <Pressable
                 onPress={handleEvolve}
                 className="bg-gradient-to-r px-8 py-4 rounded-2xl overflow-hidden"

@@ -66,14 +66,14 @@ export default function SkyScreen() {
   const starPositions = useMemo<StarPosition[]>(() => {
     const padding = 60;
     const usableWidth = SCREEN_WIDTH - padding * 2;
-    const usableHeight = SCREEN_HEIGHT - 250;
+    const usableHeight = SCREEN_HEIGHT - 350; // Account for header and tab bar
 
     return finishedBooks.map((book) => {
       // Create a pseudo-random but deterministic position based on book ID
       const hash = book.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
       const x = padding + (hash % usableWidth);
-      const y = 150 + ((hash * 7) % usableHeight);
-      const size = 12 + (book.pageCount ? Math.min(book.pageCount / 100, 8) : 4);
+      const y = 120 + ((hash * 7) % usableHeight);
+      const size = 14 + (book.pageCount ? Math.min(book.pageCount / 80, 10) : 4);
       const brightness = 0.6 + Math.random() * 0.4;
 
       return { x, y, size, brightness, book };
@@ -128,7 +128,7 @@ export default function SkyScreen() {
       </View>
 
       {/* Content */}
-      <View style={{ paddingTop: insets.top }} className="flex-1">
+      <View style={{ paddingTop: insets.top, paddingBottom: 100 }} className="flex-1">
         {/* Header */}
         <View className="flex-row items-center px-4 py-3">
           <Pressable onPress={() => router.back()} className="p-2 mr-2">
@@ -145,7 +145,7 @@ export default function SkyScreen() {
         {/* Sky View */}
         {finishedBooks.length === 0 ? (
           // Empty state
-          <View className="flex-1 items-center justify-center px-8">
+          <View className="flex-1 items-center justify-center px-8" style={{ marginBottom: 40 }}>
             <Star size={80} color="#9B59B6" strokeWidth={1} />
             <Text className="text-white text-xl font-semibold mt-6 text-center">
               Your sky awaits
@@ -170,7 +170,7 @@ export default function SkyScreen() {
           </View>
         ) : (
           // Constellation view with interactive stars
-          <View className="flex-1">
+          <View className="flex-1" style={{ marginBottom: 20 }}>
             {starPositions.map((star, index) => (
               <AnimatedStar
                 key={star.book.id}

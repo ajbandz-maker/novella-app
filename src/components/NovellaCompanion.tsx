@@ -31,7 +31,7 @@ interface NovellaCompanionProps {
 export function NovellaCompanion({
   evolutionStage,
   isInFocusMode = false,
-  size = SCREEN_WIDTH * 0.6,
+  size = SCREEN_WIDTH * 0.7,
 }: NovellaCompanionProps) {
   // Floating animation values
   const floatY = useSharedValue(0);
