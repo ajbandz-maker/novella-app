@@ -15,11 +15,11 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // Map evolution stage to companion image
 const EVOLUTION_IMAGES: Record<1 | 2 | 3 | 4 | 5, string> = {
-  1: 'https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=400&h=400&fit=crop', // Nebula seed
-  2: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=400&h=400&fit=crop', // Young star
-  3: 'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=400&h=400&fit=crop', // Growing star
-  4: 'https://images.unsplash.com/photo-1543722530-d2c3201371e7?w=400&h=400&fit=crop', // Bright star
-  5: 'https://images.unsplash.com/photo-1516339901601-2e1b62dc0c45?w=400&h=400&fit=crop', // Supernova
+  1: 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_1767653784811_019b9060-3ceb-7302-8c01-e7016cef5ea3.png',
+  2: 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_2_1767653784796_019b9060-3cdc-737d-9538-330238c1411f.png',
+  3: 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_3_1767653784884_019b9060-3d34-7188-821b-7a908f3a3dfb.png',
+  4: 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_4_1767653784904_019b9060-3d48-74d4-9259-5bf8262bd12f.png',
+  5: 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_5_1767653784959_019b9060-3d7f-71be-849c-60a835421459.png',
 };
 
 interface NovellaCompanionProps {

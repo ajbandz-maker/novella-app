@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, Pressable, Dimensions, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -19,6 +20,8 @@ import { ParticleExplosion } from '@/components/ParticleExplosion';
 import { useNovellaStore, EVOLUTION_THRESHOLDS } from '@/lib/state/novella-store';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+const NOVELLA_BG = 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_bg_1767653785065_019b9060-3de9-7198-aa4e-d69e4272c65e.png';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -93,12 +96,19 @@ export default function HomeScreen() {
 
   return (
     <View className="flex-1 bg-black">
-      {/* Background */}
+      {/* Background Image */}
+      <Image
+        source={{ uri: NOVELLA_BG }}
+        style={StyleSheet.absoluteFillObject}
+        contentFit="cover"
+      />
+
+      {/* Overlay gradient for better text readability */}
       <LinearGradient
-        colors={['#0a0a1a', '#1a0a2e', '#0f0f23']}
+        colors={['rgba(0,0,0,0.3)', 'transparent', 'rgba(0,0,0,0.5)']}
         style={StyleSheet.absoluteFillObject}
         start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        end={{ x: 0, y: 1 }}
       />
 
       {/* Stars background effect */}

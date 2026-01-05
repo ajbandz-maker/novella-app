@@ -21,6 +21,8 @@ import { useNovellaStore, Book } from '@/lib/state/novella-store';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
+const NOVELLA_BG = 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_bg_1767653785065_019b9060-3de9-7198-aa4e-d69e4272c65e.png';
+
 interface StarPosition {
   x: number;
   y: number;
@@ -75,9 +77,16 @@ export default function SkyScreen() {
 
   return (
     <View className="flex-1 bg-black">
-      {/* Deep space background */}
+      {/* Background Image */}
+      <Image
+        source={{ uri: NOVELLA_BG }}
+        style={StyleSheet.absoluteFillObject}
+        contentFit="cover"
+      />
+
+      {/* Dark overlay for constellation visibility */}
       <LinearGradient
-        colors={['#000010', '#0a0a2e', '#000018']}
+        colors={['rgba(0,0,16,0.7)', 'rgba(10,10,46,0.5)', 'rgba(0,0,24,0.7)']}
         style={StyleSheet.absoluteFillObject}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}

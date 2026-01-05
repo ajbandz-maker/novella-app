@@ -1,21 +1,18 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, Pressable, Dimensions, StyleSheet, Modal, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Pause, Square, X, Clock, BookOpen } from 'lucide-react-native';
+import { Pause, Square, X, BookOpen } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Canvas, Circle, Path, Skia } from '@shopify/react-native-skia';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  withRepeat,
-  withSequence,
-  Easing,
   runOnJS,
   FadeIn,
-  FadeOut,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
@@ -24,6 +21,8 @@ import { ParticleExplosion } from '@/components/ParticleExplosion';
 import { useNovellaStore } from '@/lib/state/novella-store';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+const NOVELLA_BG = 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_bg_1767653785065_019b9060-3de9-7198-aa4e-d69e4272c65e.png';
 
 const TIMER_OPTIONS = [30, 60, 90, 120] as const;
 type TimerOption = typeof TIMER_OPTIONS[number];
@@ -174,11 +173,10 @@ export default function FocusScreen() {
     <View className="flex-1 bg-black">
       {/* Background */}
       <Animated.View style={[StyleSheet.absoluteFillObject, backgroundStyle]}>
-        <LinearGradient
-          colors={['#0a0a1a', '#1a0a2e', '#0f0f23']}
+        <Image
+          source={{ uri: NOVELLA_BG }}
           style={StyleSheet.absoluteFillObject}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+          contentFit="cover"
         />
       </Animated.View>
 
