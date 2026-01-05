@@ -63,6 +63,12 @@ interface NovellaState {
   endFocusSession: (pagesRead: number) => void;
   pauseFocusSession: () => void;
 
+  // Debug actions
+  debugForceEvolve: () => void;
+  debugSetStage: (stage: 1 | 2 | 3 | 4 | 5) => void;
+  debugAddXP: (amount: number) => void;
+  debugReset: () => void;
+
   hydrate: () => Promise<void>;
   persist: () => Promise<void>;
 }
@@ -228,6 +234,56 @@ export const useNovellaStore = create<NovellaState>((set, get) => ({
     set({
       isFocusMode: false,
     });
+  },
+
+  // Debug actions
+  debugForceEvolve: () => {
+    set((state) => {
+      if (state.evolutionStage >= 5) return state;
+      const nextStage = (state.evolutionStage + 1) as 1 | 2 | 3 | 4 | 5;
+      const nextThreshold = EVOLUTION_THRESHOLDS[state.evolutionStage as 1 | 2 | 3 | 4];
+      return {
+        evolutionStage: nextStage,
+        totalXP: nextThreshold,
+        canEvolve: false,
+      };
+    });
+    get().persist();
+  },
+
+  debugSetStage: (stage: 1 | 2 | 3 | 4 | 5) => {
+    const xpForStage = stage > 1 ? EVOLUTION_THRESHOLDS[(stage - 1) as 1 | 2 | 3 | 4] : 0;
+    set({
+      evolutionStage: stage,
+      totalXP: xpForStage,
+      canEvolve: false,
+    });
+    get().persist();
+  },
+
+  debugAddXP: (amount: number) => {
+    set((state) => {
+      const newTotalXP = state.totalXP + amount;
+      let canEvolve = false;
+      if (state.evolutionStage < 5) {
+        const nextThreshold = EVOLUTION_THRESHOLDS[state.evolutionStage as 1 | 2 | 3 | 4];
+        canEvolve = newTotalXP >= nextThreshold;
+      }
+      return { totalXP: newTotalXP, canEvolve };
+    });
+    get().persist();
+  },
+
+  debugReset: () => {
+    set({
+      totalXP: 0,
+      evolutionStage: 1,
+      canEvolve: false,
+      books: [],
+      currentBookId: null,
+      sessions: [],
+    });
+    get().persist();
   },
 
   hydrate: async () => {

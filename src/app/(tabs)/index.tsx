@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { View, Text, Pressable, Dimensions, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Dimensions, StyleSheet, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles, Bug, Zap, RotateCcw } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   useSharedValue,
@@ -33,9 +33,14 @@ export default function HomeScreen() {
   const isHydrated = useNovellaStore((s) => s.isHydrated);
   const evolve = useNovellaStore((s) => s.evolve);
   const hydrate = useNovellaStore((s) => s.hydrate);
+  const debugForceEvolve = useNovellaStore((s) => s.debugForceEvolve);
+  const debugSetStage = useNovellaStore((s) => s.debugSetStage);
+  const debugAddXP = useNovellaStore((s) => s.debugAddXP);
+  const debugReset = useNovellaStore((s) => s.debugReset);
 
   const [showEvolutionFlash, setShowEvolutionFlash] = useState(false);
   const [showParticles, setShowParticles] = useState(false);
+  const [showDebugMenu, setShowDebugMenu] = useState(false);
   const flashOpacity = useSharedValue(0);
 
   useEffect(() => {
@@ -62,6 +67,24 @@ export default function HomeScreen() {
   const handleParticlesComplete = useCallback(() => {
     setShowParticles(false);
   }, []);
+
+  const handleDebugForceEvolve = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setShowEvolutionFlash(true);
+    flashOpacity.value = withSequence(
+      withTiming(1, { duration: 300 }),
+      withTiming(0, { duration: 700 }, (finished) => {
+        if (finished) {
+          runOnJS(setShowEvolutionFlash)(false);
+        }
+      })
+    );
+    setShowParticles(true);
+    setTimeout(() => {
+      debugForceEvolve();
+    }, 400);
+    setShowDebugMenu(false);
+  }, [debugForceEvolve, flashOpacity]);
 
   const flashStyle = useAnimatedStyle(() => ({
     opacity: flashOpacity.value,
@@ -143,9 +166,14 @@ export default function HomeScreen() {
         {/* Evolution Stage */}
         <View className="px-6 mt-2">
           <View className="flex-row items-center justify-between">
-            <Text className="text-purple-400 text-sm font-medium">
-              Stage {evolutionStage} / 5
-            </Text>
+            <Pressable onPress={() => setShowDebugMenu(true)}>
+              <View className="flex-row items-center">
+                <Text className="text-purple-400 text-sm font-medium">
+                  Stage {evolutionStage} / 5
+                </Text>
+                <Bug size={12} color="#9B59B6" className="ml-1 opacity-50" />
+              </View>
+            </Pressable>
             {evolutionStage < 5 && (
               <Text className="text-white/40 text-xs">
                 {nextThreshold - totalXP} XP to evolve
@@ -214,6 +242,110 @@ export default function HomeScreen() {
         centerX={SCREEN_WIDTH / 2}
         centerY={SCREEN_HEIGHT / 2}
       />
+
+      {/* Debug Menu Modal */}
+      <Modal
+        visible={showDebugMenu}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDebugMenu(false)}
+      >
+        <Pressable
+          className="flex-1 bg-black/80 items-center justify-center"
+          onPress={() => setShowDebugMenu(false)}
+        >
+          <View className="bg-gray-900 rounded-3xl p-6 mx-6 w-80">
+            <View className="flex-row items-center mb-4">
+              <Bug size={20} color="#9B59B6" />
+              <Text className="text-white text-xl font-bold ml-2">Debug Menu</Text>
+            </View>
+
+            <Text className="text-white/50 text-xs mb-4">
+              Current: Stage {evolutionStage} | {totalXP} XP
+            </Text>
+
+            {/* Force Evolve */}
+            <Pressable
+              onPress={handleDebugForceEvolve}
+              disabled={evolutionStage >= 5}
+              className={`flex-row items-center p-4 rounded-2xl mb-3 ${
+                evolutionStage >= 5 ? 'bg-white/5 opacity-50' : 'bg-purple-600/30'
+              }`}
+            >
+              <Zap size={20} color="#FFD700" />
+              <View className="ml-3">
+                <Text className="text-white font-medium">Force Evolve</Text>
+                <Text className="text-white/50 text-xs">Jump to next stage with animation</Text>
+              </View>
+            </Pressable>
+
+            {/* Set Stage Buttons */}
+            <Text className="text-white/50 text-xs mb-2 ml-1">Jump to Stage:</Text>
+            <View className="flex-row gap-2 mb-4">
+              {([1, 2, 3, 4, 5] as const).map((stage) => (
+                <Pressable
+                  key={stage}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    debugSetStage(stage);
+                    setShowDebugMenu(false);
+                  }}
+                  className={`flex-1 py-3 rounded-xl items-center ${
+                    evolutionStage === stage ? 'bg-purple-600' : 'bg-white/10'
+                  }`}
+                >
+                  <Text className={`font-bold ${evolutionStage === stage ? 'text-white' : 'text-white/60'}`}>
+                    {stage}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {/* Add XP */}
+            <View className="flex-row gap-2 mb-4">
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  debugAddXP(100);
+                }}
+                className="flex-1 bg-yellow-600/30 py-3 rounded-xl items-center"
+              >
+                <Text className="text-yellow-400 font-medium">+100 XP</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  debugAddXP(500);
+                }}
+                className="flex-1 bg-yellow-600/30 py-3 rounded-xl items-center"
+              >
+                <Text className="text-yellow-400 font-medium">+500 XP</Text>
+              </Pressable>
+            </View>
+
+            {/* Reset */}
+            <Pressable
+              onPress={() => {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                debugReset();
+                setShowDebugMenu(false);
+              }}
+              className="flex-row items-center justify-center p-4 rounded-2xl bg-red-600/20"
+            >
+              <RotateCcw size={18} color="#EF4444" />
+              <Text className="text-red-400 font-medium ml-2">Reset All Progress</Text>
+            </Pressable>
+
+            {/* Close */}
+            <Pressable
+              onPress={() => setShowDebugMenu(false)}
+              className="mt-4 py-3"
+            >
+              <Text className="text-white/50 text-center">Close</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
