@@ -176,7 +176,7 @@ export default function FocusScreen() {
       </Animated.View>
 
       {/* Content */}
-      <View style={{ paddingTop: insets.top }} className="flex-1">
+      <View style={{ paddingTop: insets.top, paddingBottom: 80 }} className="flex-1">
         {/* Header */}
         <View className="flex-row items-center justify-between px-6 pt-4">
           <Pressable onPress={() => router.back()} className="p-2">
