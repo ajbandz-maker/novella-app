@@ -21,7 +21,10 @@ A cosmic reading companion app where users evolve their companion "Novella" thro
 ### Library
 - Google Books API integration for book search
 - Track reading progress per book
-- Mark books as finished
+- **Tap the edit icon or long-press a book to adjust pages read**
+- Quick +/- buttons for page adjustments (+1, -1, +10, -10)
+- Visual progress bar updates in real-time
+- Mark books as finished when complete
 
 ### Constellation Gallery (Sky View)
 - Finished books appear as glowing stars

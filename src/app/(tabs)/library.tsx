@@ -1,9 +1,9 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, FlatList, ActivityIndicator, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Search, BookOpen, Plus, Check, ChevronLeft } from 'lucide-react-native';
+import { Search, BookOpen, Plus, Check, ChevronLeft, Edit3, Minus, X } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -52,10 +52,13 @@ export default function LibraryScreen() {
   const currentBookId = useNovellaStore((s) => s.currentBookId);
   const addBook = useNovellaStore((s) => s.addBook);
   const setCurrentBook = useNovellaStore((s) => s.setCurrentBook);
+  const updateBook = useNovellaStore((s) => s.updateBook);
   const finishBook = useNovellaStore((s) => s.finishBook);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [editingBook, setEditingBook] = useState<Book | null>(null);
+  const [editPageInput, setEditPageInput] = useState('');
 
   const { data: searchResults, isLoading: isSearchLoading, refetch } = useQuery({
     queryKey: ['bookSearch', searchQuery],
@@ -88,9 +91,32 @@ export default function LibraryScreen() {
     setCurrentBook(book.id);
   }, [setCurrentBook]);
 
+  const handleOpenEditModal = useCallback((book: Book) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setEditingBook(book);
+    setEditPageInput(book.currentPage.toString());
+  }, []);
+
+  const handleSavePages = useCallback(() => {
+    if (!editingBook) return;
+    const newPage = Math.max(0, Math.min(parseInt(editPageInput, 10) || 0, editingBook.pageCount));
+    updateBook(editingBook.id, { currentPage: newPage });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setEditingBook(null);
+  }, [editingBook, editPageInput, updateBook]);
+
+  const handleAdjustPages = useCallback((delta: number) => {
+    if (!editingBook) return;
+    const current = parseInt(editPageInput, 10) || 0;
+    const newValue = Math.max(0, Math.min(current + delta, editingBook.pageCount));
+    setEditPageInput(newValue.toString());
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, [editingBook, editPageInput]);
+
   const handleFinishBook = useCallback((bookId: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     finishBook(bookId);
+    setEditingBook(null);
   }, [finishBook]);
 
   const isBookInLibrary = useCallback((googleBookId: string, title: string) => {
@@ -108,6 +134,8 @@ export default function LibraryScreen() {
       <Animated.View entering={FadeInDown.delay(index * 50)}>
         <Pressable
           onPress={() => handleSelectBook(item)}
+          onLongPress={() => handleOpenEditModal(item)}
+          delayLongPress={400}
           className={`flex-row p-4 rounded-2xl mb-3 ${isSelected ? 'bg-purple-600/30' : 'bg-white/5'}`}
         >
           <Image
@@ -142,20 +170,26 @@ export default function LibraryScreen() {
                 </View>
               </View>
             )}
-          </View>
-          <View className="justify-center ml-2">
-            {isSelected && (
-              <View className="bg-purple-600 p-1 rounded-full">
-                <Check size={16} color="#fff" />
+            {item.status === 'finished' && (
+              <View className="flex-row items-center mt-2">
+                <Check size={14} color="#2ECC71" />
+                <Text className="text-green-400 text-xs ml-1">Finished</Text>
               </View>
             )}
-            {item.status === 'reading' && item.currentPage >= item.pageCount && item.pageCount > 0 && (
+          </View>
+          <View className="justify-center ml-2">
+            {item.status === 'reading' && (
               <Pressable
-                onPress={() => handleFinishBook(item.id)}
-                className="bg-green-600/30 px-3 py-1 rounded-full"
+                onPress={() => handleOpenEditModal(item)}
+                className="bg-white/10 p-2 rounded-full"
               >
-                <Text className="text-green-400 text-xs">Mark Done</Text>
+                <Edit3 size={16} color="#9B59B6" />
               </Pressable>
+            )}
+            {isSelected && item.status === 'reading' && (
+              <View className="bg-purple-600 p-1 rounded-full mt-2">
+                <Check size={16} color="#fff" />
+              </View>
             )}
           </View>
         </Pressable>
@@ -249,6 +283,10 @@ export default function LibraryScreen() {
     </View>
   );
 
+  const editProgress = editingBook && editingBook.pageCount > 0
+    ? ((parseInt(editPageInput, 10) || 0) / editingBook.pageCount) * 100
+    : 0;
+
   return (
     <View className="flex-1 bg-black">
       <LinearGradient
@@ -337,6 +375,132 @@ export default function LibraryScreen() {
           />
         )}
       </View>
+
+      {/* Edit Pages Modal */}
+      <Modal
+        visible={editingBook !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditingBook(null)}
+      >
+        <Pressable
+          className="flex-1 bg-black/60"
+          onPress={() => setEditingBook(null)}
+        />
+        <View className="bg-gray-900 rounded-t-3xl" style={{ paddingBottom: insets.bottom + 20 }}>
+          {editingBook && (
+            <View className="p-6">
+              {/* Header */}
+              <View className="flex-row items-center justify-between mb-6">
+                <Text className="text-white text-xl font-bold">Update Progress</Text>
+                <Pressable onPress={() => setEditingBook(null)} className="p-2">
+                  <X size={24} color="#888" />
+                </Pressable>
+              </View>
+
+              {/* Book Info */}
+              <View className="flex-row mb-6">
+                <Image
+                  source={{ uri: editingBook.coverUrl }}
+                  style={{ width: 50, height: 75, borderRadius: 6 }}
+                  contentFit="cover"
+                />
+                <View className="flex-1 ml-4 justify-center">
+                  <Text className="text-white font-semibold" numberOfLines={2}>
+                    {editingBook.title}
+                  </Text>
+                  <Text className="text-white/50 text-sm mt-1">{editingBook.author}</Text>
+                </View>
+              </View>
+
+              {/* Page Input */}
+              <Text className="text-white/60 text-sm mb-2">Current Page</Text>
+              <View className="flex-row items-center mb-4">
+                <Pressable
+                  onPress={() => handleAdjustPages(-10)}
+                  className="bg-white/10 p-3 rounded-xl"
+                >
+                  <Text className="text-white font-bold">-10</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => handleAdjustPages(-1)}
+                  className="bg-white/10 p-3 rounded-xl ml-2"
+                >
+                  <Minus size={20} color="#fff" />
+                </Pressable>
+                <View className="flex-1 mx-3">
+                  <TextInput
+                    value={editPageInput}
+                    onChangeText={setEditPageInput}
+                    keyboardType="number-pad"
+                    className="bg-white/10 rounded-xl px-4 py-3 text-white text-center text-xl font-bold"
+                    selectTextOnFocus
+                  />
+                </View>
+                <Pressable
+                  onPress={() => handleAdjustPages(1)}
+                  className="bg-white/10 p-3 rounded-xl"
+                >
+                  <Plus size={20} color="#fff" />
+                </Pressable>
+                <Pressable
+                  onPress={() => handleAdjustPages(10)}
+                  className="bg-white/10 p-3 rounded-xl ml-2"
+                >
+                  <Text className="text-white font-bold">+10</Text>
+                </Pressable>
+              </View>
+
+              {/* Progress Bar */}
+              <View className="mb-6">
+                <View className="flex-row justify-between mb-1">
+                  <Text className="text-white/40 text-xs">Progress</Text>
+                  <Text className="text-purple-400 text-xs font-medium">
+                    {editProgress.toFixed(0)}% ({editPageInput || 0} / {editingBook.pageCount})
+                  </Text>
+                </View>
+                <View className="h-2 bg-white/10 rounded-full overflow-hidden">
+                  <LinearGradient
+                    colors={['#9B59B6', '#FFD700']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{
+                      height: '100%',
+                      width: `${Math.min(100, editProgress)}%`,
+                      borderRadius: 999,
+                    }}
+                  />
+                </View>
+              </View>
+
+              {/* Action Buttons */}
+              <View className="flex-row gap-3">
+                {parseInt(editPageInput, 10) >= editingBook.pageCount && editingBook.pageCount > 0 && (
+                  <Pressable
+                    onPress={() => handleFinishBook(editingBook.id)}
+                    className="flex-1 bg-green-600/30 py-4 rounded-2xl"
+                  >
+                    <Text className="text-green-400 text-center font-bold">Mark as Finished</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={handleSavePages}
+                  className="flex-1 overflow-hidden rounded-2xl"
+                >
+                  <LinearGradient
+                    colors={['#9B59B6', '#FFD700']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ paddingVertical: 16 }}
+                  >
+                    <Text className="text-white text-center font-bold">Save Progress</Text>
+                  </LinearGradient>
+                </Pressable>
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
