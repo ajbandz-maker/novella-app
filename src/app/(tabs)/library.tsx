@@ -154,7 +154,7 @@ export default function LibraryScreen() {
               <View className="mt-2">
                 <View className="flex-row items-center justify-between">
                   <Text className="text-white/40 text-xs">
-                    {item.currentPage} / {item.pageCount} pages
+                    {String(item.currentPage)} / {String(item.pageCount)} pages
                   </Text>
                   <Text className="text-purple-400 text-xs font-medium">
                     {progress.toFixed(0)}%
@@ -221,9 +221,9 @@ export default function LibraryScreen() {
           <Text className="text-white/50 text-sm mt-1" numberOfLines={1}>
             {item.volumeInfo.authors?.join(', ') || 'Unknown Author'}
           </Text>
-          {item.volumeInfo.pageCount && (
+          {item.volumeInfo.pageCount != null && item.volumeInfo.pageCount > 0 && (
             <Text className="text-white/30 text-xs mt-1">
-              {item.volumeInfo.pageCount} pages
+              {String(item.volumeInfo.pageCount)} pages
             </Text>
           )}
         </View>
@@ -456,7 +456,7 @@ export default function LibraryScreen() {
                 <View className="flex-row justify-between mb-1">
                   <Text className="text-white/40 text-xs">Progress</Text>
                   <Text className="text-purple-400 text-xs font-medium">
-                    {editProgress.toFixed(0)}% ({editPageInput || 0} / {editingBook.pageCount})
+                    {editProgress.toFixed(0)}% ({String(editPageInput || 0)} / {String(editingBook.pageCount)})
                   </Text>
                 </View>
                 <View className="h-2 bg-white/10 rounded-full overflow-hidden">
@@ -474,11 +474,11 @@ export default function LibraryScreen() {
               </View>
 
               {/* Action Buttons */}
-              <View className="flex-row gap-3">
+              <View className="flex-row">
                 {parseInt(editPageInput, 10) >= editingBook.pageCount && editingBook.pageCount > 0 && (
                   <Pressable
                     onPress={() => handleFinishBook(editingBook.id)}
-                    className="flex-1 bg-green-600/30 py-4 rounded-2xl"
+                    className="flex-1 bg-green-600/30 py-4 rounded-2xl mr-3"
                   >
                     <Text className="text-green-400 text-center font-bold">Mark as Finished</Text>
                   </Pressable>
