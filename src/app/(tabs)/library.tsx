@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, FlatList, ActivityIndicator, Modal } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, FlatList, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -441,138 +441,146 @@ export default function LibraryScreen() {
         animationType="slide"
         onRequestClose={handleCloseModal}
       >
-        <Pressable
-          className="flex-1 bg-black/60"
-          onPress={handleCloseModal}
-        />
-        <View className="bg-gray-900 rounded-t-3xl" style={{ paddingBottom: insets.bottom + 20 }}>
-          {editingBook && (
-            <View className="p-6">
-              {/* Header */}
-              <View className="flex-row items-center justify-between mb-6">
-                <Text className="text-white text-xl font-bold">
-                  {editingBook.status === 'finished' ? 'Book Details' : 'Update Progress'}
-                </Text>
-                <Pressable onPress={handleCloseModal} className="p-2">
-                  <X size={24} color="#888" />
-                </Pressable>
-              </View>
-
-              {/* Book Info */}
-              <View className="flex-row mb-6">
-                <Image
-                  source={{ uri: editingBook.coverUrl }}
-                  style={{ width: 50, height: 75, borderRadius: 6 }}
-                  contentFit="cover"
-                />
-                <View className="flex-1 ml-4 justify-center">
-                  <Text className="text-white font-semibold" numberOfLines={2}>
-                    {editingBook.title}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          className="flex-1"
+        >
+          <Pressable
+            className="flex-1 bg-black/60"
+            onPress={handleCloseModal}
+          />
+          <View className="bg-gray-900 rounded-t-3xl max-h-[85%]" style={{ paddingBottom: insets.bottom + 20 }}>
+            {editingBook && (
+              <ScrollView
+                className="p-6"
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                {/* Header */}
+                <View className="flex-row items-center justify-between mb-6">
+                  <Text className="text-white text-xl font-bold">
+                    {editingBook.status === 'finished' ? 'Book Details' : 'Update Progress'}
                   </Text>
-                  <Text className="text-white/50 text-sm mt-1">{editingBook.author}</Text>
-                  {editingBook.status === 'finished' && (
-                    <View className="flex-row items-center mt-2">
-                      <Check size={14} color="#2ECC71" />
-                      <Text className="text-green-400 text-xs ml-1">Completed</Text>
-                    </View>
-                  )}
+                  <Pressable onPress={handleCloseModal} className="p-2">
+                    <X size={24} color="#888" />
+                  </Pressable>
                 </View>
-              </View>
 
-              {/* Page Input - only show for reading books */}
-              {editingBook.status === 'reading' && (
-                <>
-                  <Text className="text-white/60 text-sm mb-2">Current Page</Text>
-                  <View className="flex-row items-center mb-4">
-                    <Pressable
-                      onPress={() => handleAdjustPages(-10)}
-                      className="bg-white/10 p-3 rounded-xl"
-                    >
-                      <Text className="text-white font-bold">-10</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => handleAdjustPages(-1)}
-                      className="bg-white/10 p-3 rounded-xl ml-2"
-                    >
-                      <Minus size={20} color="#fff" />
-                    </Pressable>
-                    <View className="flex-1 mx-3">
-                      <TextInput
-                        value={editPageInput}
-                        onChangeText={setEditPageInput}
-                        keyboardType="number-pad"
-                        className="bg-white/10 rounded-xl px-4 py-3 text-white text-center text-xl font-bold"
-                        selectTextOnFocus
-                      />
-                    </View>
-                    <Pressable
-                      onPress={() => handleAdjustPages(1)}
-                      className="bg-white/10 p-3 rounded-xl"
-                    >
-                      <Plus size={20} color="#fff" />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => handleAdjustPages(10)}
-                      className="bg-white/10 p-3 rounded-xl ml-2"
-                    >
-                      <Text className="text-white font-bold">+10</Text>
-                    </Pressable>
+                {/* Book Info */}
+                <View className="flex-row mb-6">
+                  <Image
+                    source={{ uri: editingBook.coverUrl }}
+                    style={{ width: 50, height: 75, borderRadius: 6 }}
+                    contentFit="cover"
+                  />
+                  <View className="flex-1 ml-4 justify-center">
+                    <Text className="text-white font-semibold" numberOfLines={2}>
+                      {editingBook.title}
+                    </Text>
+                    <Text className="text-white/50 text-sm mt-1">{editingBook.author}</Text>
+                    {editingBook.status === 'finished' && (
+                      <View className="flex-row items-center mt-2">
+                        <Check size={14} color="#2ECC71" />
+                        <Text className="text-green-400 text-xs ml-1">Completed</Text>
+                      </View>
+                    )}
                   </View>
+                </View>
 
-                  {/* Progress Bar */}
-                  <View className="mb-6">
-                    <View className="flex-row justify-between mb-1">
-                      <Text className="text-white/40 text-xs">Progress</Text>
-                      <Text className="text-purple-400 text-xs font-medium">
-                        {editProgress.toFixed(0)}% ({String(editPageInput || 0)} / {String(editingBook.pageCount)})
-                      </Text>
-                    </View>
-                    <View className="h-2 bg-white/10 rounded-full overflow-hidden">
-                      <LinearGradient
-                        colors={['#9B59B6', '#FFD700']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={{
-                          height: '100%',
-                          width: `${Math.min(100, editProgress)}%`,
-                          borderRadius: 999,
-                        }}
-                      />
-                    </View>
-                  </View>
-                </>
-              )}
-
-              {/* Rating & Review - for finished books */}
-              {editingBook.status === 'finished' && (
-                <>
-                  {/* Star Rating */}
-                  <Text className="text-white/60 text-sm mb-3">Your Rating</Text>
-                  <View className="flex-row justify-center mb-6">
-                    {[1, 2, 3, 4, 5].map((star) => (
+                {/* Page Input - only show for reading books */}
+                {editingBook.status === 'reading' && (
+                  <>
+                    <Text className="text-white/60 text-sm mb-2">Current Page</Text>
+                    <View className="flex-row items-center mb-4">
                       <Pressable
-                        key={star}
-                        onPress={() => handleSetRating(star)}
-                        className="p-2"
+                        onPress={() => handleAdjustPages(-10)}
+                        className="bg-white/10 p-3 rounded-xl"
                       >
-                        <Star
-                          size={36}
-                          color="#FFD700"
-                          fill={star <= editRating ? '#FFD700' : 'transparent'}
-                        />
+                        <Text className="text-white font-bold">-10</Text>
                       </Pressable>
-                    ))}
-                  </View>
+                      <Pressable
+                        onPress={() => handleAdjustPages(-1)}
+                        className="bg-white/10 p-3 rounded-xl ml-2"
+                      >
+                        <Minus size={20} color="#fff" />
+                      </Pressable>
+                      <View className="flex-1 mx-3">
+                        <TextInput
+                          value={editPageInput}
+                          onChangeText={setEditPageInput}
+                          keyboardType="number-pad"
+                          className="bg-white/10 rounded-xl px-4 py-3 text-white text-center text-xl font-bold"
+                          selectTextOnFocus
+                        />
+                      </View>
+                      <Pressable
+                        onPress={() => handleAdjustPages(1)}
+                        className="bg-white/10 p-3 rounded-xl"
+                      >
+                        <Plus size={20} color="#fff" />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => handleAdjustPages(10)}
+                        className="bg-white/10 p-3 rounded-xl ml-2"
+                      >
+                        <Text className="text-white font-bold">+10</Text>
+                      </Pressable>
+                    </View>
 
-                  {/* Review */}
-                  <Text className="text-white/60 text-sm mb-2">Your Review (optional)</Text>
-                  <TextInput
-                    value={editReview}
-                    onChangeText={setEditReview}
-                    placeholder="What did you think of this book?"
-                    placeholderTextColor="#666"
-                    multiline
-                    numberOfLines={4}
+                    {/* Progress Bar */}
+                    <View className="mb-6">
+                      <View className="flex-row justify-between mb-1">
+                        <Text className="text-white/40 text-xs">Progress</Text>
+                        <Text className="text-purple-400 text-xs font-medium">
+                          {editProgress.toFixed(0)}% ({String(editPageInput || 0)} / {String(editingBook.pageCount)})
+                        </Text>
+                      </View>
+                      <View className="h-2 bg-white/10 rounded-full overflow-hidden">
+                        <LinearGradient
+                          colors={['#9B59B6', '#FFD700']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={{
+                            height: '100%',
+                            width: `${Math.min(100, editProgress)}%`,
+                            borderRadius: 999,
+                          }}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* Rating & Review - for finished books */}
+                {editingBook.status === 'finished' && (
+                  <>
+                    {/* Star Rating */}
+                    <Text className="text-white/60 text-sm mb-3">Your Rating</Text>
+                    <View className="flex-row justify-center mb-6">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Pressable
+                          key={star}
+                          onPress={() => handleSetRating(star)}
+                          className="p-2"
+                        >
+                          <Star
+                            size={36}
+                            color="#FFD700"
+                            fill={star <= editRating ? '#FFD700' : 'transparent'}
+                          />
+                        </Pressable>
+                      ))}
+                    </View>
+
+                    {/* Review */}
+                    <Text className="text-white/60 text-sm mb-2">Your Review (optional)</Text>
+                    <TextInput
+                      value={editReview}
+                      onChangeText={setEditReview}
+                      placeholder="What did you think of this book?"
+                      placeholderTextColor="#666"
+                      multiline
+                      numberOfLines={4}
                     textAlignVertical="top"
                     className="bg-white/10 rounded-2xl px-4 py-3 text-white mb-6"
                     style={{ minHeight: 100 }}
@@ -658,9 +666,10 @@ export default function LibraryScreen() {
                   </Pressable>
                 </>
               )}
-            </View>
-          )}
-        </View>
+              </ScrollView>
+            )}
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
