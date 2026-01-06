@@ -1,10 +1,11 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, Pressable, Dimensions, StyleSheet, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Sparkles, Bug, Zap, RotateCcw } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { DeviceMotion } from 'expo-sensors';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -12,20 +13,30 @@ import Animated, {
   withSequence,
   withDelay,
   withSpring,
+  withDecay,
   Easing,
   runOnJS,
   FadeIn,
   FadeOut,
+  useFrameCallback,
+  useDerivedValue,
+  cancelAnimation,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { NovellaCompanion } from '@/components/NovellaCompanion';
 import { ParticleExplosion } from '@/components/ParticleExplosion';
+import { PettingParticles } from '@/components/PettingParticles';
 import { useNovellaStore, EVOLUTION_THRESHOLDS } from '@/lib/state/novella-store';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const NOVELLA_BG = 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_bg_1767653785065_019b9060-3de9-7198-aa4e-d69e4272c65e.png';
+
+// Companion size for boundary calculations
+const COMPANION_SIZE = SCREEN_WIDTH * 0.85;
+const COMPANION_AREA_TOP = 180; // Approximate top of companion area
+const COMPANION_AREA_BOTTOM = SCREEN_HEIGHT - 180; // Above tab bar
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -48,14 +59,81 @@ export default function HomeScreen() {
   const [isCompanionGlowing, setIsCompanionGlowing] = useState(false);
   const [isEvolving, setIsEvolving] = useState(false);
   const [showEvolutionText, setShowEvolutionText] = useState(false);
+  const [isPetting, setIsPetting] = useState(false);
+  const [pettingPosition, setPettingPosition] = useState({ x: 0, y: 0 });
+  const [isHolding, setIsHolding] = useState(false);
+
   const flashOpacity = useSharedValue(0);
   const companionScale = useSharedValue(1);
   const evolutionTextOpacity = useSharedValue(0);
   const evolutionTextScale = useSharedValue(0.5);
 
+  // Flick physics values
+  const companionX = useSharedValue(0);
+  const companionY = useSharedValue(0);
+  const velocityX = useSharedValue(0);
+  const velocityY = useSharedValue(0);
+
+  // Gyro tilt values
+  const gyroX = useSharedValue(0);
+  const gyroY = useSharedValue(0);
+
+  // Heartbeat haptic interval
+  const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  // Gyroscope tilt effect
+  useEffect(() => {
+    let subscription: ReturnType<typeof DeviceMotion.addListener> | null = null;
+
+    const startGyro = async () => {
+      const available = await DeviceMotion.isAvailableAsync();
+      if (available) {
+        DeviceMotion.setUpdateInterval(50);
+        subscription = DeviceMotion.addListener((data) => {
+          if (data.rotation) {
+            // gamma = left/right tilt, beta = forward/back tilt
+            gyroX.value = withTiming(data.rotation.gamma * 15, { duration: 100 });
+            gyroY.value = withTiming(data.rotation.beta * 10, { duration: 100 });
+          }
+        });
+      }
+    };
+
+    startGyro();
+
+    return () => {
+      subscription?.remove();
+    };
+  }, [gyroX, gyroY]);
+
+  // Heartbeat haptic when holding
+  useEffect(() => {
+    if (isHolding) {
+      // Start heartbeat: gentle pulse every 800ms
+      heartbeatRef.current = setInterval(() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        // Double beat like a real heartbeat
+        setTimeout(() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+        }, 150);
+      }, 800);
+    } else {
+      if (heartbeatRef.current) {
+        clearInterval(heartbeatRef.current);
+        heartbeatRef.current = null;
+      }
+    }
+
+    return () => {
+      if (heartbeatRef.current) {
+        clearInterval(heartbeatRef.current);
+      }
+    };
+  }, [isHolding]);
 
   // Haptic burst helper
   const triggerHapticBurst = useCallback(() => {
@@ -161,29 +239,105 @@ export default function HomeScreen() {
     setShowParticles(false);
   }, []);
 
-  // Long press gesture for interactive glow
-  const companionLongPress = Gesture.LongPress()
-    .minDuration(200)
+  // Boundary helper for edge bounce
+  const clampWithBounce = useCallback((value: number, min: number, max: number, velocity: number) => {
+    'worklet';
+    if (value < min) {
+      return { value: min, velocity: -velocity * 0.6 }; // Bounce with energy loss
+    }
+    if (value > max) {
+      return { value: max, velocity: -velocity * 0.6 };
+    }
+    return { value, velocity };
+  }, []);
+
+  // Pan gesture for flick physics
+  const savedX = useSharedValue(0);
+  const savedY = useSharedValue(0);
+
+  const panGesture = Gesture.Pan()
+    .onStart(() => {
+      // Cancel any ongoing decay animations and save current position
+      cancelAnimation(companionX);
+      cancelAnimation(companionY);
+      savedX.value = companionX.value;
+      savedY.value = companionY.value;
+    })
+    .onUpdate((e) => {
+      companionX.value = savedX.value + e.translationX;
+      companionY.value = savedY.value + e.translationY;
+
+      // Petting effect - emit particles when dragging
+      runOnJS(setIsPetting)(true);
+      runOnJS(setPettingPosition)({
+        x: SCREEN_WIDTH / 2 + companionX.value,
+        y: SCREEN_HEIGHT / 2 + companionY.value - 50,
+      });
+    })
+    .onEnd((e) => {
+      runOnJS(setIsPetting)(false);
+
+      // Apply decay with velocity for flick
+      const maxX = (SCREEN_WIDTH - COMPANION_SIZE) / 2;
+      const maxY = 100; // Limit vertical movement
+
+      // Use withDecay for momentum, but we'll handle bouncing manually
+      velocityX.value = e.velocityX;
+      velocityY.value = e.velocityY;
+
+      // Apply decay animation with clamping
+      companionX.value = withDecay({
+        velocity: e.velocityX,
+        deceleration: 0.985,
+        clamp: [-maxX, maxX],
+        rubberBandEffect: true,
+        rubberBandFactor: 0.6,
+      });
+
+      companionY.value = withDecay({
+        velocity: e.velocityY,
+        deceleration: 0.985,
+        clamp: [-maxY, maxY],
+        rubberBandEffect: true,
+        rubberBandFactor: 0.6,
+      });
+
+      // Haptic feedback on release based on velocity
+      const speed = Math.sqrt(e.velocityX * e.velocityX + e.velocityY * e.velocityY);
+      if (speed > 500) {
+        runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
+      }
+    });
+
+  // Long press for glow and heartbeat
+  const longPressGesture = Gesture.LongPress()
+    .minDuration(300)
     .onStart(() => {
       runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
       runOnJS(setIsCompanionGlowing)(true);
+      runOnJS(setIsHolding)(true);
     })
     .onEnd(() => {
       runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
       runOnJS(setIsCompanionGlowing)(false);
+      runOnJS(setIsHolding)(false);
     })
     .onFinalize(() => {
       runOnJS(setIsCompanionGlowing)(false);
+      runOnJS(setIsHolding)(false);
     });
 
   // Tap gesture for quick haptic feedback
-  const companionTap = Gesture.Tap()
+  const tapGesture = Gesture.Tap()
     .onStart(() => {
       runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
     });
 
-  // Combine gestures
-  const companionGesture = Gesture.Race(companionLongPress, companionTap);
+  // Combine gestures - pan is simultaneous with long press, tap is exclusive
+  const companionGesture = Gesture.Race(
+    Gesture.Simultaneous(panGesture, longPressGesture),
+    tapGesture
+  );
 
   const handleDebugForceEvolve = useCallback(() => {
     setIsEvolving(true);
@@ -263,7 +417,19 @@ export default function HomeScreen() {
   }));
 
   const companionAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: companionScale.value }],
+    transform: [
+      { translateX: companionX.value + gyroX.value },
+      { translateY: companionY.value + gyroY.value },
+      { scale: companionScale.value },
+    ],
+  }));
+
+  // Stars also drift with gyro for parallax effect
+  const starsAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: gyroX.value * 0.3 },
+      { translateY: gyroY.value * 0.3 },
+    ],
   }));
 
   const evolutionTextStyle = useAnimatedStyle(() => ({
@@ -315,8 +481,8 @@ export default function HomeScreen() {
         end={{ x: 0, y: 1 }}
       />
 
-      {/* Stars background effect */}
-      <View style={StyleSheet.absoluteFillObject}>
+      {/* Stars background effect - with gyro parallax */}
+      <Animated.View style={[StyleSheet.absoluteFillObject, starsAnimatedStyle]}>
         {stars.map((star) => (
           <View
             key={star.id}
@@ -330,7 +496,7 @@ export default function HomeScreen() {
             }}
           />
         ))}
-      </View>
+      </Animated.View>
 
       {/* Content */}
       <View style={{ paddingTop: insets.top }} className="flex-1">
@@ -447,6 +613,13 @@ export default function HomeScreen() {
         onComplete={handleParticlesComplete}
         centerX={SCREEN_WIDTH / 2}
         centerY={SCREEN_HEIGHT / 2}
+      />
+
+      {/* Petting Stardust Particles */}
+      <PettingParticles
+        isActive={isPetting}
+        touchX={pettingPosition.x}
+        touchY={pettingPosition.y}
       />
 
       {/* Debug Menu Modal */}
