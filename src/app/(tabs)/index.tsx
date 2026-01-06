@@ -1053,6 +1053,20 @@ export default function HomeScreen() {
                 </Text>
                 <Text className="text-white/60 text-sm mt-1">{selectedBook.author}</Text>
 
+                {/* Star Rating */}
+                {selectedBook.rating != null && selectedBook.rating > 0 && (
+                  <View className="flex-row items-center mt-3">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        size={18}
+                        color="#FFD700"
+                        fill={star <= selectedBook.rating! ? '#FFD700' : 'transparent'}
+                      />
+                    ))}
+                  </View>
+                )}
+
                 <View className="flex-row items-center mt-4">
                   <View className="flex-row items-center">
                     <BookOpen size={14} color="#9B59B6" />
@@ -1069,6 +1083,15 @@ export default function HomeScreen() {
                     </View>
                   )}
                 </View>
+
+                {/* Review */}
+                {selectedBook.review && (
+                  <View className="mt-4 bg-white/5 p-3 rounded-xl">
+                    <Text className="text-white/70 text-sm italic">
+                      "{selectedBook.review}"
+                    </Text>
+                  </View>
+                )}
 
                 <View className="mt-4 bg-purple-600/20 p-3 rounded-xl">
                   <Text className="text-purple-300 text-center text-sm">

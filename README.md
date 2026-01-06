@@ -33,11 +33,12 @@ A cosmic reading companion app where users evolve their companion "Novella" thro
 - Quick +/- buttons for page adjustments (+1, -1, +10, -10)
 - Visual progress bar updates in real-time
 - Mark books as completed or delete from library
+- **Rate completed books 1-5 stars and leave reviews**
 
 ### Constellation Stars
 - Finished books appear as glowing stars on home screen background
 - Twinkling animations
-- Tap stars to view book details
+- Tap stars to view book details, rating, and review
 
 ## XP Formula
 `(Minutes Read * 5) + (Pages Logged * 15)`

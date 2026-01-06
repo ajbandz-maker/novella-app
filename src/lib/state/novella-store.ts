@@ -15,6 +15,8 @@ export interface Book {
   status: 'reading' | 'finished' | 'want-to-read';
   dateAdded: number;
   dateFinished?: number;
+  rating?: number; // 1-5 stars
+  review?: string;
 }
 
 export interface ReadingSession {

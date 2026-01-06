@@ -3,7 +3,7 @@ import { View, Text, TextInput, Pressable, StyleSheet, FlatList, ActivityIndicat
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Search, BookOpen, Plus, Check, ChevronLeft, Edit3, Minus, X, Trash2 } from 'lucide-react-native';
+import { Search, BookOpen, Plus, Check, ChevronLeft, Edit3, Minus, X, Trash2, Star } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -61,6 +61,8 @@ export default function LibraryScreen() {
   const [editingBook, setEditingBook] = useState<Book | null>(null);
   const [editPageInput, setEditPageInput] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [editRating, setEditRating] = useState<number>(0);
+  const [editReview, setEditReview] = useState('');
 
   const { data: searchResults, isLoading: isSearchLoading, refetch } = useQuery({
     queryKey: ['bookSearch', searchQuery],
@@ -97,6 +99,8 @@ export default function LibraryScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setEditingBook(book);
     setEditPageInput(book.currentPage.toString());
+    setEditRating(book.rating ?? 0);
+    setEditReview(book.review ?? '');
   }, []);
 
   const handleSavePages = useCallback(() => {
@@ -106,6 +110,21 @@ export default function LibraryScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setEditingBook(null);
   }, [editingBook, editPageInput, updateBook]);
+
+  const handleSaveRatingReview = useCallback(() => {
+    if (!editingBook) return;
+    updateBook(editingBook.id, {
+      rating: editRating > 0 ? editRating : undefined,
+      review: editReview.trim() || undefined,
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setEditingBook(null);
+  }, [editingBook, editRating, editReview, updateBook]);
+
+  const handleSetRating = useCallback((rating: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditRating(prev => prev === rating ? 0 : rating);
+  }, []);
 
   const handleAdjustPages = useCallback((delta: number) => {
     if (!editingBook) return;
@@ -132,6 +151,8 @@ export default function LibraryScreen() {
   const handleCloseModal = useCallback(() => {
     setEditingBook(null);
     setShowDeleteConfirm(false);
+    setEditRating(0);
+    setEditReview('');
   }, []);
 
   const isBookInLibrary = useCallback((googleBookId: string, title: string) => {
@@ -186,9 +207,23 @@ export default function LibraryScreen() {
               </View>
             )}
             {item.status === 'finished' && (
-              <View className="flex-row items-center mt-2">
-                <Check size={14} color="#2ECC71" />
-                <Text className="text-green-400 text-xs ml-1">Finished</Text>
+              <View className="mt-2">
+                <View className="flex-row items-center">
+                  <Check size={14} color="#2ECC71" />
+                  <Text className="text-green-400 text-xs ml-1">Finished</Text>
+                </View>
+                {item.rating != null && item.rating > 0 && (
+                  <View className="flex-row items-center mt-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        size={12}
+                        color="#FFD700"
+                        fill={star <= item.rating! ? '#FFD700' : 'transparent'}
+                      />
+                    ))}
+                  </View>
+                )}
               </View>
             )}
           </View>
@@ -199,6 +234,14 @@ export default function LibraryScreen() {
                 className="bg-white/10 p-2 rounded-full"
               >
                 <Edit3 size={16} color="#9B59B6" />
+              </Pressable>
+            )}
+            {item.status === 'finished' && (
+              <Pressable
+                onPress={() => handleOpenEditModal(item)}
+                className="bg-white/10 p-2 rounded-full"
+              >
+                <Edit3 size={16} color="#FFD700" />
               </Pressable>
             )}
             {isSelected && item.status === 'reading' && (
@@ -500,6 +543,43 @@ export default function LibraryScreen() {
                 </>
               )}
 
+              {/* Rating & Review - for finished books */}
+              {editingBook.status === 'finished' && (
+                <>
+                  {/* Star Rating */}
+                  <Text className="text-white/60 text-sm mb-3">Your Rating</Text>
+                  <View className="flex-row justify-center mb-6">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Pressable
+                        key={star}
+                        onPress={() => handleSetRating(star)}
+                        className="p-2"
+                      >
+                        <Star
+                          size={36}
+                          color="#FFD700"
+                          fill={star <= editRating ? '#FFD700' : 'transparent'}
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
+
+                  {/* Review */}
+                  <Text className="text-white/60 text-sm mb-2">Your Review (optional)</Text>
+                  <TextInput
+                    value={editReview}
+                    onChangeText={setEditReview}
+                    placeholder="What did you think of this book?"
+                    placeholderTextColor="#666"
+                    multiline
+                    numberOfLines={4}
+                    textAlignVertical="top"
+                    className="bg-white/10 rounded-2xl px-4 py-3 text-white mb-6"
+                    style={{ minHeight: 100 }}
+                  />
+                </>
+              )}
+
               {/* Delete Confirmation */}
               {showDeleteConfirm ? (
                 <View className="bg-red-900/30 rounded-2xl p-4 mb-4">
@@ -546,6 +626,23 @@ export default function LibraryScreen() {
                         </LinearGradient>
                       </Pressable>
                     </View>
+                  )}
+
+                  {/* Save Rating/Review Button - for finished books */}
+                  {editingBook.status === 'finished' && (
+                    <Pressable
+                      onPress={handleSaveRatingReview}
+                      className="overflow-hidden rounded-2xl mb-3"
+                    >
+                      <LinearGradient
+                        colors={['#FFD700', '#F39C12']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={{ paddingVertical: 16 }}
+                      >
+                        <Text className="text-white text-center font-bold">Save Rating & Review</Text>
+                      </LinearGradient>
+                    </Pressable>
                   )}
 
                   {/* Delete Button */}
