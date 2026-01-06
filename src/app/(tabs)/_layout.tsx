@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Home, BookOpen, Play, Map } from 'lucide-react-native';
+import { Home, BookOpen, Play } from 'lucide-react-native';
 import { View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
@@ -88,13 +88,6 @@ export default function TabLayout() {
               <Play size={size} color="#FFD700" fill="#FFD700" />
             </View>
           ),
-        }}
-      />
-      <Tabs.Screen
-        name="sky"
-        options={{
-          title: 'Sky',
-          tabBarIcon: ({ color, size }) => <Map size={size} color={color} />,
         }}
       />
     </Tabs>

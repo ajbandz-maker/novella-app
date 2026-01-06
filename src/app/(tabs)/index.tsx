@@ -3,7 +3,7 @@ import { View, Text, Pressable, Dimensions, StyleSheet, Modal, Platform } from '
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Sparkles, Bug, Zap, RotateCcw } from 'lucide-react-native';
+import { Sparkles, Bug, Zap, RotateCcw, Star, BookOpen, Calendar } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { DeviceMotion } from 'expo-sensors';
 import Animated, {
@@ -12,6 +12,8 @@ import Animated, {
   withTiming,
   withSequence,
   withSpring,
+  withRepeat,
+  withDelay,
   Easing,
   runOnJS,
   FadeIn,
@@ -24,7 +26,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { NovellaCompanion } from '@/components/NovellaCompanion';
 import { ParticleExplosion } from '@/components/ParticleExplosion';
 import { PettingParticles } from '@/components/PettingParticles';
-import { useNovellaStore, EVOLUTION_THRESHOLDS } from '@/lib/state/novella-store';
+import { useNovellaStore, EVOLUTION_THRESHOLDS, Book } from '@/lib/state/novella-store';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -45,10 +47,17 @@ export default function HomeScreen() {
   const isHydrated = useNovellaStore((s) => s.isHydrated);
   const evolve = useNovellaStore((s) => s.evolve);
   const hydrate = useNovellaStore((s) => s.hydrate);
+  const books = useNovellaStore((s) => s.books);
   const debugForceEvolve = useNovellaStore((s) => s.debugForceEvolve);
   const debugSetStage = useNovellaStore((s) => s.debugSetStage);
   const debugAddXP = useNovellaStore((s) => s.debugAddXP);
   const debugReset = useNovellaStore((s) => s.debugReset);
+
+  // Finished books for constellation stars
+  const finishedBooks = useMemo(
+    () => books.filter((b) => b.status === 'finished'),
+    [books]
+  );
 
   const [showEvolutionFlash, setShowEvolutionFlash] = useState(false);
   const [showParticles, setShowParticles] = useState(false);
@@ -59,6 +68,7 @@ export default function HomeScreen() {
   const [isPetting, setIsPetting] = useState(false);
   const [pettingPosition, setPettingPosition] = useState({ x: 0, y: 0 });
   const [isHolding, setIsHolding] = useState(false);
+  const [selectedBook, setSelectedBook] = useState<Book | null>(null);
 
   const flashOpacity = useSharedValue(0);
   const companionScale = useSharedValue(1);
@@ -493,6 +503,39 @@ export default function HomeScreen() {
     }));
   }, []);
 
+  // Generate constellation star positions for finished books
+  const constellationStars = useMemo(() => {
+    const padding = 40;
+    const usableWidth = SCREEN_WIDTH - padding * 2;
+    const usableHeight = SCREEN_HEIGHT - 280; // Account for header and tab bar
+
+    return finishedBooks.map((book) => {
+      // Create a pseudo-random but deterministic position based on book ID
+      const hash = book.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+      const x = padding + (hash % usableWidth);
+      const y = 100 + ((hash * 7) % usableHeight);
+      const size = 12 + (book.pageCount ? Math.min(book.pageCount / 100, 8) : 4);
+      const brightness = 0.7 + Math.random() * 0.3;
+
+      return { x, y, size, brightness, book };
+    });
+  }, [finishedBooks]);
+
+  // Handle star press to show book details
+  const handleStarPress = useCallback((book: Book) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedBook(book);
+  }, []);
+
+  // Format date helper
+  const formatDate = useCallback((timestamp: number) => {
+    return new Date(timestamp).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  }, []);
+
   if (!isHydrated) {
     return (
       <View className="flex-1 bg-black items-center justify-center">
@@ -531,6 +574,18 @@ export default function HomeScreen() {
               left: star.left,
               opacity: star.opacity,
             }}
+          />
+        ))}
+      </Animated.View>
+
+      {/* Constellation stars from finished books */}
+      <Animated.View style={[StyleSheet.absoluteFillObject, starsAnimatedStyle]} pointerEvents="box-none">
+        {constellationStars.map((star, index) => (
+          <ConstellationStar
+            key={star.book.id}
+            star={star}
+            index={index}
+            onPress={() => handleStarPress(star.book)}
           />
         ))}
       </Animated.View>
@@ -762,6 +817,209 @@ export default function HomeScreen() {
           </View>
         </Pressable>
       </Modal>
+
+      {/* Book Detail Modal */}
+      <Modal
+        visible={!!selectedBook}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedBook(null)}
+      >
+        <Pressable
+          className="flex-1 bg-black/80 items-center justify-center"
+          onPress={() => setSelectedBook(null)}
+        >
+          {selectedBook && (
+            <Pressable
+              className="bg-gray-900/95 rounded-3xl mx-8 overflow-hidden max-w-sm w-full"
+              onPress={(e) => e.stopPropagation()}
+            >
+              {/* Book Cover */}
+              <Image
+                source={{ uri: selectedBook.coverUrl }}
+                style={{ width: '100%', height: 180 }}
+                contentFit="cover"
+              />
+
+              {/* Gradient overlay */}
+              <LinearGradient
+                colors={['transparent', '#111']}
+                style={{
+                  position: 'absolute',
+                  top: 100,
+                  left: 0,
+                  right: 0,
+                  height: 80,
+                }}
+              />
+
+              {/* Star badge */}
+              <View className="absolute top-4 right-4 bg-yellow-500/20 p-2 rounded-full">
+                <Star size={24} color="#FFD700" fill="#FFD700" />
+              </View>
+
+              {/* Details */}
+              <View className="p-5">
+                <Text className="text-white text-lg font-bold" numberOfLines={2}>
+                  {selectedBook.title}
+                </Text>
+                <Text className="text-white/60 text-sm mt-1">{selectedBook.author}</Text>
+
+                <View className="flex-row items-center mt-4">
+                  <View className="flex-row items-center">
+                    <BookOpen size={14} color="#9B59B6" />
+                    <Text className="text-white/50 text-xs ml-1">
+                      {selectedBook.pageCount} pages
+                    </Text>
+                  </View>
+                  {selectedBook.dateFinished && (
+                    <View className="flex-row items-center ml-4">
+                      <Calendar size={14} color="#9B59B6" />
+                      <Text className="text-white/50 text-xs ml-1">
+                        {formatDate(selectedBook.dateFinished)}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                <View className="mt-4 bg-purple-600/20 p-3 rounded-xl">
+                  <Text className="text-purple-300 text-center text-sm">
+                    This star shines for completing this book!
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+          )}
+        </Pressable>
+      </Modal>
     </View>
   );
 }
+
+// Constellation Star Component
+interface ConstellationStarProps {
+  star: {
+    x: number;
+    y: number;
+    size: number;
+    brightness: number;
+    book: Book;
+  };
+  index: number;
+  onPress: () => void;
+}
+
+function ConstellationStar({ star, index, onPress }: ConstellationStarProps) {
+  const scale = useSharedValue(1);
+  const opacity = useSharedValue(star.brightness);
+
+  useEffect(() => {
+    // Twinkling animation
+    opacity.value = withDelay(
+      index * 150,
+      withRepeat(
+        withSequence(
+          withTiming(star.brightness * 1.2, { duration: 1500, easing: Easing.inOut(Easing.sin) }),
+          withTiming(star.brightness * 0.8, { duration: 1500, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        true
+      )
+    );
+
+    // Subtle pulse
+    scale.value = withDelay(
+      index * 100,
+      withRepeat(
+        withSequence(
+          withTiming(1.1, { duration: 2000, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0.95, { duration: 2000, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        true
+      )
+    );
+  }, [index, opacity, scale, star.brightness]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: opacity.value,
+  }));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        position: 'absolute',
+        left: star.x - star.size,
+        top: star.y - star.size,
+        width: star.size * 2,
+        height: star.size * 2,
+      }}
+    >
+      <Animated.View style={[constellationStyles.starContainer, animatedStyle]}>
+        {/* Outer glow */}
+        <View
+          style={[
+            constellationStyles.starGlow,
+            {
+              width: star.size * 2,
+              height: star.size * 2,
+              borderRadius: star.size,
+            },
+          ]}
+        />
+        {/* Inner bright core */}
+        <View
+          style={[
+            constellationStyles.starCore,
+            {
+              width: star.size,
+              height: star.size,
+              borderRadius: star.size / 2,
+            },
+          ]}
+        />
+        {/* White center */}
+        <View
+          style={[
+            constellationStyles.starCenter,
+            {
+              width: star.size * 0.4,
+              height: star.size * 0.4,
+              borderRadius: star.size * 0.2,
+            },
+          ]}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+const constellationStyles = StyleSheet.create({
+  starContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starGlow: {
+    position: 'absolute',
+    backgroundColor: 'rgba(255, 215, 0, 0.2)',
+    shadowColor: '#FFD700',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 10,
+  },
+  starCore: {
+    position: 'absolute',
+    backgroundColor: '#FFD700',
+    shadowColor: '#FFD700',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+  },
+  starCenter: {
+    position: 'absolute',
+    backgroundColor: '#FFFFFF',
+  },
+});
