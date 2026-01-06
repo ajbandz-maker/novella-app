@@ -3,7 +3,7 @@ import { View, Text, Pressable, Dimensions, StyleSheet, Modal } from 'react-nati
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Sparkles, Bug, Zap, RotateCcw, Image as ImageIcon } from 'lucide-react-native';
+import { Sparkles, Bug, Zap, RotateCcw } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   useSharedValue,
@@ -18,7 +18,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { NovellaCompanion } from '@/components/NovellaCompanion';
 import { ParticleExplosion } from '@/components/ParticleExplosion';
-import { AppIcon } from '@/components/AppIcon';
 import { useNovellaStore, EVOLUTION_THRESHOLDS } from '@/lib/state/novella-store';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -43,7 +42,6 @@ export default function HomeScreen() {
   const [showEvolutionFlash, setShowEvolutionFlash] = useState(false);
   const [showParticles, setShowParticles] = useState(false);
   const [showDebugMenu, setShowDebugMenu] = useState(false);
-  const [showIconPreview, setShowIconPreview] = useState(false);
   const [isCompanionGlowing, setIsCompanionGlowing] = useState(false);
   const flashOpacity = useSharedValue(0);
 
@@ -368,18 +366,6 @@ export default function HomeScreen() {
               <Text className="text-red-400 font-medium ml-2">Reset All Progress</Text>
             </Pressable>
 
-            {/* Preview App Icon */}
-            <Pressable
-              onPress={() => {
-                setShowDebugMenu(false);
-                setShowIconPreview(true);
-              }}
-              className="flex-row items-center justify-center p-4 rounded-2xl bg-blue-600/20 mt-3"
-            >
-              <ImageIcon size={18} color="#3B82F6" />
-              <Text className="text-blue-400 font-medium ml-2">Preview App Icon</Text>
-            </Pressable>
-
             {/* Close */}
             <Pressable
               onPress={() => setShowDebugMenu(false)}
@@ -388,23 +374,6 @@ export default function HomeScreen() {
               <Text className="text-white/50 text-center">Close</Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Modal>
-
-      {/* App Icon Preview Modal */}
-      <Modal
-        visible={showIconPreview}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowIconPreview(false)}
-      >
-        <Pressable
-          className="flex-1 bg-black/90 items-center justify-center"
-          onPress={() => setShowIconPreview(false)}
-        >
-          <Text className="text-white text-xl font-bold mb-6">App Icon Preview</Text>
-          <AppIcon size={200} />
-          <Text className="text-white/50 text-sm mt-6">Tap anywhere to close</Text>
         </Pressable>
       </Modal>
     </View>
