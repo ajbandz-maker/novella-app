@@ -3,7 +3,7 @@ import { View, Text, TextInput, Pressable, StyleSheet, FlatList, ActivityIndicat
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Search, BookOpen, Plus, Check, ChevronLeft, Edit3, Minus, X } from 'lucide-react-native';
+import { Search, BookOpen, Plus, Check, ChevronLeft, Edit3, Minus, X, Trash2 } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -54,11 +54,13 @@ export default function LibraryScreen() {
   const setCurrentBook = useNovellaStore((s) => s.setCurrentBook);
   const updateBook = useNovellaStore((s) => s.updateBook);
   const finishBook = useNovellaStore((s) => s.finishBook);
+  const removeBook = useNovellaStore((s) => s.removeBook);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
   const [editPageInput, setEditPageInput] = useState('');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const { data: searchResults, isLoading: isSearchLoading, refetch } = useQuery({
     queryKey: ['bookSearch', searchQuery],
@@ -117,7 +119,20 @@ export default function LibraryScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     finishBook(bookId);
     setEditingBook(null);
+    setShowDeleteConfirm(false);
   }, [finishBook]);
+
+  const handleDeleteBook = useCallback((bookId: string) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    removeBook(bookId);
+    setEditingBook(null);
+    setShowDeleteConfirm(false);
+  }, [removeBook]);
+
+  const handleCloseModal = useCallback(() => {
+    setEditingBook(null);
+    setShowDeleteConfirm(false);
+  }, []);
 
   const isBookInLibrary = useCallback((googleBookId: string, title: string) => {
     return books.some((b) => b.title.toLowerCase() === title.toLowerCase());
@@ -381,19 +396,21 @@ export default function LibraryScreen() {
         visible={editingBook !== null}
         transparent
         animationType="slide"
-        onRequestClose={() => setEditingBook(null)}
+        onRequestClose={handleCloseModal}
       >
         <Pressable
           className="flex-1 bg-black/60"
-          onPress={() => setEditingBook(null)}
+          onPress={handleCloseModal}
         />
         <View className="bg-gray-900 rounded-t-3xl" style={{ paddingBottom: insets.bottom + 20 }}>
           {editingBook && (
             <View className="p-6">
               {/* Header */}
               <View className="flex-row items-center justify-between mb-6">
-                <Text className="text-white text-xl font-bold">Update Progress</Text>
-                <Pressable onPress={() => setEditingBook(null)} className="p-2">
+                <Text className="text-white text-xl font-bold">
+                  {editingBook.status === 'finished' ? 'Book Details' : 'Update Progress'}
+                </Text>
+                <Pressable onPress={handleCloseModal} className="p-2">
                   <X size={24} color="#888" />
                 </Pressable>
               </View>
@@ -410,93 +427,140 @@ export default function LibraryScreen() {
                     {editingBook.title}
                   </Text>
                   <Text className="text-white/50 text-sm mt-1">{editingBook.author}</Text>
+                  {editingBook.status === 'finished' && (
+                    <View className="flex-row items-center mt-2">
+                      <Check size={14} color="#2ECC71" />
+                      <Text className="text-green-400 text-xs ml-1">Completed</Text>
+                    </View>
+                  )}
                 </View>
               </View>
 
-              {/* Page Input */}
-              <Text className="text-white/60 text-sm mb-2">Current Page</Text>
-              <View className="flex-row items-center mb-4">
-                <Pressable
-                  onPress={() => handleAdjustPages(-10)}
-                  className="bg-white/10 p-3 rounded-xl"
-                >
-                  <Text className="text-white font-bold">-10</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => handleAdjustPages(-1)}
-                  className="bg-white/10 p-3 rounded-xl ml-2"
-                >
-                  <Minus size={20} color="#fff" />
-                </Pressable>
-                <View className="flex-1 mx-3">
-                  <TextInput
-                    value={editPageInput}
-                    onChangeText={setEditPageInput}
-                    keyboardType="number-pad"
-                    className="bg-white/10 rounded-xl px-4 py-3 text-white text-center text-xl font-bold"
-                    selectTextOnFocus
-                  />
-                </View>
-                <Pressable
-                  onPress={() => handleAdjustPages(1)}
-                  className="bg-white/10 p-3 rounded-xl"
-                >
-                  <Plus size={20} color="#fff" />
-                </Pressable>
-                <Pressable
-                  onPress={() => handleAdjustPages(10)}
-                  className="bg-white/10 p-3 rounded-xl ml-2"
-                >
-                  <Text className="text-white font-bold">+10</Text>
-                </Pressable>
-              </View>
+              {/* Page Input - only show for reading books */}
+              {editingBook.status === 'reading' && (
+                <>
+                  <Text className="text-white/60 text-sm mb-2">Current Page</Text>
+                  <View className="flex-row items-center mb-4">
+                    <Pressable
+                      onPress={() => handleAdjustPages(-10)}
+                      className="bg-white/10 p-3 rounded-xl"
+                    >
+                      <Text className="text-white font-bold">-10</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleAdjustPages(-1)}
+                      className="bg-white/10 p-3 rounded-xl ml-2"
+                    >
+                      <Minus size={20} color="#fff" />
+                    </Pressable>
+                    <View className="flex-1 mx-3">
+                      <TextInput
+                        value={editPageInput}
+                        onChangeText={setEditPageInput}
+                        keyboardType="number-pad"
+                        className="bg-white/10 rounded-xl px-4 py-3 text-white text-center text-xl font-bold"
+                        selectTextOnFocus
+                      />
+                    </View>
+                    <Pressable
+                      onPress={() => handleAdjustPages(1)}
+                      className="bg-white/10 p-3 rounded-xl"
+                    >
+                      <Plus size={20} color="#fff" />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleAdjustPages(10)}
+                      className="bg-white/10 p-3 rounded-xl ml-2"
+                    >
+                      <Text className="text-white font-bold">+10</Text>
+                    </Pressable>
+                  </View>
 
-              {/* Progress Bar */}
-              <View className="mb-6">
-                <View className="flex-row justify-between mb-1">
-                  <Text className="text-white/40 text-xs">Progress</Text>
-                  <Text className="text-purple-400 text-xs font-medium">
-                    {editProgress.toFixed(0)}% ({String(editPageInput || 0)} / {String(editingBook.pageCount)})
+                  {/* Progress Bar */}
+                  <View className="mb-6">
+                    <View className="flex-row justify-between mb-1">
+                      <Text className="text-white/40 text-xs">Progress</Text>
+                      <Text className="text-purple-400 text-xs font-medium">
+                        {editProgress.toFixed(0)}% ({String(editPageInput || 0)} / {String(editingBook.pageCount)})
+                      </Text>
+                    </View>
+                    <View className="h-2 bg-white/10 rounded-full overflow-hidden">
+                      <LinearGradient
+                        colors={['#9B59B6', '#FFD700']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={{
+                          height: '100%',
+                          width: `${Math.min(100, editProgress)}%`,
+                          borderRadius: 999,
+                        }}
+                      />
+                    </View>
+                  </View>
+                </>
+              )}
+
+              {/* Delete Confirmation */}
+              {showDeleteConfirm ? (
+                <View className="bg-red-900/30 rounded-2xl p-4 mb-4">
+                  <Text className="text-white text-center mb-3">
+                    Are you sure you want to remove this book from your library?
                   </Text>
+                  <View className="flex-row">
+                    <Pressable
+                      onPress={() => setShowDeleteConfirm(false)}
+                      className="flex-1 bg-white/10 py-3 rounded-xl mr-2"
+                    >
+                      <Text className="text-white text-center font-semibold">Cancel</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleDeleteBook(editingBook.id)}
+                      className="flex-1 bg-red-600 py-3 rounded-xl ml-2"
+                    >
+                      <Text className="text-white text-center font-semibold">Delete</Text>
+                    </Pressable>
+                  </View>
                 </View>
-                <View className="h-2 bg-white/10 rounded-full overflow-hidden">
-                  <LinearGradient
-                    colors={['#9B59B6', '#FFD700']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{
-                      height: '100%',
-                      width: `${Math.min(100, editProgress)}%`,
-                      borderRadius: 999,
-                    }}
-                  />
-                </View>
-              </View>
+              ) : (
+                <>
+                  {/* Action Buttons */}
+                  {editingBook.status === 'reading' && (
+                    <View className="flex-row mb-3">
+                      <Pressable
+                        onPress={() => handleFinishBook(editingBook.id)}
+                        className="flex-1 bg-green-600/30 py-4 rounded-2xl mr-2"
+                      >
+                        <Text className="text-green-400 text-center font-bold">Mark as Completed</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={handleSavePages}
+                        className="flex-1 overflow-hidden rounded-2xl ml-2"
+                      >
+                        <LinearGradient
+                          colors={['#9B59B6', '#FFD700']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={{ paddingVertical: 16 }}
+                        >
+                          <Text className="text-white text-center font-bold">Save Progress</Text>
+                        </LinearGradient>
+                      </Pressable>
+                    </View>
+                  )}
 
-              {/* Action Buttons */}
-              <View className="flex-row">
-                {parseInt(editPageInput, 10) >= editingBook.pageCount && editingBook.pageCount > 0 && (
+                  {/* Delete Button */}
                   <Pressable
-                    onPress={() => handleFinishBook(editingBook.id)}
-                    className="flex-1 bg-green-600/30 py-4 rounded-2xl mr-3"
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      setShowDeleteConfirm(true);
+                    }}
+                    className="flex-row items-center justify-center py-4 rounded-2xl bg-red-600/20"
                   >
-                    <Text className="text-green-400 text-center font-bold">Mark as Finished</Text>
+                    <Trash2 size={18} color="#EF4444" />
+                    <Text className="text-red-400 text-center font-semibold ml-2">Remove from Library</Text>
                   </Pressable>
-                )}
-                <Pressable
-                  onPress={handleSavePages}
-                  className="flex-1 overflow-hidden rounded-2xl"
-                >
-                  <LinearGradient
-                    colors={['#9B59B6', '#FFD700']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ paddingVertical: 16 }}
-                  >
-                    <Text className="text-white text-center font-bold">Save Progress</Text>
-                  </LinearGradient>
-                </Pressable>
-              </View>
+                </>
+              )}
             </View>
           )}
         </View>

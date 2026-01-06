@@ -58,6 +58,7 @@ interface NovellaState {
   updateBook: (id: string, updates: Partial<Book>) => void;
   setCurrentBook: (id: string | null) => void;
   finishBook: (id: string) => void;
+  removeBook: (id: string) => void;
 
   startFocusSession: (timerMinutes?: number) => void;
   endFocusSession: (pagesRead: number) => void;
@@ -171,6 +172,14 @@ export const useNovellaStore = create<NovellaState>((set, get) => ({
           ? { ...book, status: 'finished', dateFinished: Date.now() }
           : book
       ),
+    }));
+    get().persist();
+  },
+
+  removeBook: (id) => {
+    set((state) => ({
+      books: state.books.filter((book) => book.id !== id),
+      currentBookId: state.currentBookId === id ? null : state.currentBookId,
     }));
     get().persist();
   },
