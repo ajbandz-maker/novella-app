@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet, Image as RNImage } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, {
   useSharedValue,
@@ -13,9 +13,12 @@ import Animated, {
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
+// Local asset for stage 1
+const STAGE_1_IMAGE = require('../../assets/novella--1-.png');
+
 // Map evolution stage to companion image
-const EVOLUTION_IMAGES: Record<1 | 2 | 3 | 4 | 5, string | number> = {
-  1: require('../../assets/novella--1-.png'),
+const EVOLUTION_IMAGES: Record<1 | 2 | 3 | 4 | 5, string> = {
+  1: '', // Handled separately with local asset
   2: 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_2_1767653784796_019b9060-3cdc-737d-9538-330238c1411f.png',
   3: 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_3_1767653784884_019b9060-3d34-7188-821b-7a908f3a3dfb.png',
   4: 'https://images.composerapi.com/019b905c-493c-76cf-9b12-f7827feb619a/assets/images/novella_4_1767653784904_019b9060-3d48-74d4-9259-5bf8262bd12f.png',
@@ -116,16 +119,25 @@ export function NovellaCompanion({
   });
 
   const imageSource = EVOLUTION_IMAGES[evolutionStage];
+  const isLocalAsset = evolutionStage === 1;
 
   return (
     <Animated.View style={[styles.container, animatedContainerStyle]}>
       <Animated.View style={[styles.glowWrapper, animatedGlowStyle, { width: size, height: size }]}>
-        <Image
-          source={typeof imageSource === 'number' ? imageSource : { uri: imageSource }}
-          style={[styles.image, { width: size, height: size, borderRadius: size / 2 }]}
-          contentFit="cover"
-          transition={500}
-        />
+        {isLocalAsset ? (
+          <RNImage
+            source={STAGE_1_IMAGE}
+            style={[styles.image, { width: size, height: size, borderRadius: size / 2 }]}
+            resizeMode="cover"
+          />
+        ) : (
+          <Image
+            source={{ uri: imageSource }}
+            style={[styles.image, { width: size, height: size, borderRadius: size / 2 }]}
+            contentFit="cover"
+            transition={500}
+          />
+        )}
       </Animated.View>
     </Animated.View>
   );
