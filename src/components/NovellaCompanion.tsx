@@ -25,12 +25,14 @@ const EVOLUTION_IMAGES: Record<1 | 2 | 3 | 4 | 5, string> = {
 interface NovellaCompanionProps {
   evolutionStage: 1 | 2 | 3 | 4 | 5;
   isInFocusMode?: boolean;
+  isGlowing?: boolean;
   size?: number;
 }
 
 export function NovellaCompanion({
   evolutionStage,
   isInFocusMode = false,
+  isGlowing = false,
   size = SCREEN_WIDTH * 0.7,
 }: NovellaCompanionProps) {
   // Floating animation values
@@ -73,11 +75,22 @@ export function NovellaCompanion({
         true
       );
       glowIntensity.value = withTiming(1, { duration: 500 });
+    } else if (isGlowing) {
+      // Interactive glow effect when user holds
+      pulse.value = withRepeat(
+        withSequence(
+          withTiming(1.03, { duration: 600, easing: Easing.inOut(Easing.sin) }),
+          withTiming(1, { duration: 600, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        true
+      );
+      glowIntensity.value = withTiming(0.8, { duration: 300 });
     } else {
       pulse.value = withTiming(1, { duration: 300 });
-      glowIntensity.value = withTiming(0, { duration: 500 });
+      glowIntensity.value = withTiming(0, { duration: 300 });
     }
-  }, [isInFocusMode, pulse, glowIntensity]);
+  }, [isInFocusMode, isGlowing, pulse, glowIntensity]);
 
   const animatedContainerStyle = useAnimatedStyle(() => ({
     transform: [

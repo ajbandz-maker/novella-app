@@ -14,6 +14,7 @@ import Animated, {
   FadeIn,
   FadeOut,
 } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { NovellaCompanion } from '@/components/NovellaCompanion';
 import { ParticleExplosion } from '@/components/ParticleExplosion';
@@ -43,6 +44,7 @@ export default function HomeScreen() {
   const [showParticles, setShowParticles] = useState(false);
   const [showDebugMenu, setShowDebugMenu] = useState(false);
   const [showIconPreview, setShowIconPreview] = useState(false);
+  const [isCompanionGlowing, setIsCompanionGlowing] = useState(false);
   const flashOpacity = useSharedValue(0);
 
   useEffect(() => {
@@ -69,6 +71,30 @@ export default function HomeScreen() {
   const handleParticlesComplete = useCallback(() => {
     setShowParticles(false);
   }, []);
+
+  // Long press gesture for interactive glow
+  const companionLongPress = Gesture.LongPress()
+    .minDuration(200)
+    .onStart(() => {
+      runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
+      runOnJS(setIsCompanionGlowing)(true);
+    })
+    .onEnd(() => {
+      runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
+      runOnJS(setIsCompanionGlowing)(false);
+    })
+    .onFinalize(() => {
+      runOnJS(setIsCompanionGlowing)(false);
+    });
+
+  // Tap gesture for quick haptic feedback
+  const companionTap = Gesture.Tap()
+    .onStart(() => {
+      runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
+    });
+
+  // Combine gestures
+  const companionGesture = Gesture.Race(companionLongPress, companionTap);
 
   const handleDebugForceEvolve = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -200,7 +226,11 @@ export default function HomeScreen() {
 
         {/* Companion Area - adjusted for tab bar overlay */}
         <View className="flex-1 items-center justify-center" style={{ marginBottom: 80 }}>
-          <NovellaCompanion evolutionStage={evolutionStage} />
+          <GestureDetector gesture={companionGesture}>
+            <View>
+              <NovellaCompanion evolutionStage={evolutionStage} isGlowing={isCompanionGlowing} />
+            </View>
+          </GestureDetector>
 
           {/* Evolve Button */}
           {canEvolve && (
