@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { View, Text, Pressable, Dimensions, StyleSheet, Modal } from 'react-native';
+import { View, Text, Pressable, Dimensions, StyleSheet, Modal, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -85,21 +85,31 @@ export default function HomeScreen() {
     hydrate();
   }, [hydrate]);
 
-  // Gyroscope tilt effect
+  // Gyroscope tilt effect (native only - not available on web)
   useEffect(() => {
-    let subscription: ReturnType<typeof DeviceMotion.addListener> | null = null;
+    // Skip on web platform
+    if (Platform.OS === 'web') {
+      return;
+    }
+
+    let subscription: { remove: () => void } | null = null;
 
     const startGyro = async () => {
-      const available = await DeviceMotion.isAvailableAsync();
-      if (available) {
-        DeviceMotion.setUpdateInterval(50);
-        subscription = DeviceMotion.addListener((data) => {
-          if (data.rotation) {
-            // gamma = left/right tilt, beta = forward/back tilt
-            gyroX.value = withTiming(data.rotation.gamma * 15, { duration: 100 });
-            gyroY.value = withTiming(data.rotation.beta * 10, { duration: 100 });
-          }
-        });
+      try {
+        const available = await DeviceMotion.isAvailableAsync();
+        if (available) {
+          DeviceMotion.setUpdateInterval(50);
+          subscription = DeviceMotion.addListener((data) => {
+            if (data.rotation) {
+              // gamma = left/right tilt, beta = forward/back tilt
+              gyroX.value = withTiming(data.rotation.gamma * 15, { duration: 100 });
+              gyroY.value = withTiming(data.rotation.beta * 10, { duration: 100 });
+            }
+          });
+        }
+      } catch (error) {
+        // DeviceMotion not available, silently ignore
+        console.log('DeviceMotion not available:', error);
       }
     };
 
