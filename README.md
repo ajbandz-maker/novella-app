@@ -9,13 +9,21 @@ A cosmic reading companion app where users evolve their companion "Novella" thro
 - XP (Stardust) display with evolution progress bar
 - 5 evolution stages with level-up sequences
 - Particle explosion effects on evolution
+- Interactive companion:
+  - Flick to fling companion (bounces off screen edges)
+  - Gyroscope tilt causes companion to drift
+  - Drag to emit stardust particles
+  - Hold for haptic heartbeat
+- Constellation stars from finished books appear in background
+- Focus mode displays directly on home screen with progress ring
 
 ### Focus Mode
-- Timed sessions: 30/60/90/120 minutes or Free Read
+- Select duration from Focus tab: 30/60/90/120 minutes or Free Read
+- After selection, redirects to home screen for reading session
 - Zen state with dimmed background (40% opacity)
 - Circular progress ring (Nebula Bar) around companion
-- Pulsing golden glow during active sessions
-- Hidden controls via long-press gesture (800ms)
+- Timer display below companion
+- Long-press companion (800ms) to access pause/finish controls
 - Haptic feedback throughout
 
 ### Library
@@ -24,10 +32,10 @@ A cosmic reading companion app where users evolve their companion "Novella" thro
 - **Tap the edit icon or long-press a book to adjust pages read**
 - Quick +/- buttons for page adjustments (+1, -1, +10, -10)
 - Visual progress bar updates in real-time
-- Mark books as finished when complete
+- Mark books as completed or delete from library
 
-### Constellation Gallery (Sky View)
-- Finished books appear as glowing stars
+### Constellation Stars
+- Finished books appear as glowing stars on home screen background
 - Twinkling animations
 - Tap stars to view book details
 
@@ -47,6 +55,8 @@ A cosmic reading companion app where users evolve their companion "Novella" thro
 - AsyncStorage for persistence
 - React Native Reanimated for animations
 - React Native SVG for progress rings and app icon
+- React Native Gesture Handler for flick physics
+- expo-sensors (DeviceMotion) for gyroscope tilt
 - Google Books API for library search
 
 ## Debug Features
@@ -55,4 +65,3 @@ A cosmic reading companion app where users evolve their companion "Novella" thro
 - Jump to any stage instantly
 - Add XP manually (+100 or +500)
 - Reset all progress
-- Preview app icon
