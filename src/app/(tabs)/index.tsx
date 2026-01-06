@@ -10,6 +10,9 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   withSequence,
+  withDelay,
+  withSpring,
+  Easing,
   runOnJS,
   FadeIn,
   FadeOut,
@@ -43,28 +46,116 @@ export default function HomeScreen() {
   const [showParticles, setShowParticles] = useState(false);
   const [showDebugMenu, setShowDebugMenu] = useState(false);
   const [isCompanionGlowing, setIsCompanionGlowing] = useState(false);
+  const [isEvolving, setIsEvolving] = useState(false);
+  const [showEvolutionText, setShowEvolutionText] = useState(false);
   const flashOpacity = useSharedValue(0);
+  const companionScale = useSharedValue(1);
+  const evolutionTextOpacity = useSharedValue(0);
+  const evolutionTextScale = useSharedValue(0.5);
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
 
-  const handleEvolve = useCallback(() => {
+  // Haptic burst helper
+  const triggerHapticBurst = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+  }, []);
+
+  const triggerLightHaptic = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  }, []);
+
+  const triggerSuccessHaptic = useCallback(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setShowEvolutionFlash(true);
-    flashOpacity.value = withSequence(
-      withTiming(1, { duration: 300 }),
-      withTiming(0, { duration: 700 }, (finished) => {
-        if (finished) {
-          runOnJS(setShowEvolutionFlash)(false);
-        }
-      })
+  }, []);
+
+  const handleEvolve = useCallback(() => {
+    setIsEvolving(true);
+
+    // Phase 1: Initial haptic and companion starts pulsing/shrinking (0-800ms)
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+
+    companionScale.value = withSequence(
+      // Shrink down with anticipation
+      withTiming(0.85, { duration: 400, easing: Easing.inOut(Easing.quad) }),
+      // Pause briefly
+      withTiming(0.85, { duration: 200 }),
+      // Shrink more before explosion
+      withTiming(0.7, { duration: 200, easing: Easing.in(Easing.quad) }),
     );
-    setShowParticles(true);
+
+    // Phase 2: Flash begins (800ms)
+    setTimeout(() => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      setShowEvolutionFlash(true);
+
+      flashOpacity.value = withSequence(
+        // Quick bright flash
+        withTiming(1, { duration: 150 }),
+        // Hold bright
+        withTiming(1, { duration: 300 }),
+        // Slowly fade with golden tint
+        withTiming(0.6, { duration: 400 }),
+        withTiming(0, { duration: 600 }, (finished) => {
+          if (finished) {
+            runOnJS(setShowEvolutionFlash)(false);
+          }
+        })
+      );
+    }, 800);
+
+    // Phase 3: Particles explode and companion grows (1000ms)
+    setTimeout(() => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      setShowParticles(true);
+
+      // Companion bursts outward
+      companionScale.value = withSequence(
+        // Explode outward
+        withSpring(1.3, { damping: 4, stiffness: 200 }),
+        // Settle back with bounce
+        withSpring(1, { damping: 8, stiffness: 100 }),
+      );
+    }, 1000);
+
+    // Phase 4: Evolution happens (1200ms)
     setTimeout(() => {
       evolve();
-    }, 400);
-  }, [evolve, flashOpacity]);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }, 1200);
+
+    // Phase 5: Show "Evolved!" text (1400ms)
+    setTimeout(() => {
+      setShowEvolutionText(true);
+      evolutionTextOpacity.value = withSequence(
+        withTiming(1, { duration: 300 }),
+        withTiming(1, { duration: 1000 }),
+        withTiming(0, { duration: 500 }, (finished) => {
+          if (finished) {
+            runOnJS(setShowEvolutionText)(false);
+          }
+        })
+      );
+      evolutionTextScale.value = withSequence(
+        withSpring(1.1, { damping: 6, stiffness: 150 }),
+        withTiming(1, { duration: 200 }),
+        withTiming(1, { duration: 1000 }),
+        withTiming(0.8, { duration: 500 })
+      );
+    }, 1400);
+
+    // Additional haptic bursts for excitement
+    setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium), 1100);
+    setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), 1300);
+    setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium), 1500);
+
+    // Phase 6: Clean up (3500ms)
+    setTimeout(() => {
+      setIsEvolving(false);
+    }, 3500);
+
+  }, [evolve, flashOpacity, companionScale, evolutionTextOpacity, evolutionTextScale]);
 
   const handleParticlesComplete = useCallback(() => {
     setShowParticles(false);
@@ -95,25 +186,89 @@ export default function HomeScreen() {
   const companionGesture = Gesture.Race(companionLongPress, companionTap);
 
   const handleDebugForceEvolve = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setShowEvolutionFlash(true);
-    flashOpacity.value = withSequence(
-      withTiming(1, { duration: 300 }),
-      withTiming(0, { duration: 700 }, (finished) => {
-        if (finished) {
-          runOnJS(setShowEvolutionFlash)(false);
-        }
-      })
+    setIsEvolving(true);
+    setShowDebugMenu(false);
+
+    // Same exciting animation as regular evolve
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+
+    companionScale.value = withSequence(
+      withTiming(0.85, { duration: 400, easing: Easing.inOut(Easing.quad) }),
+      withTiming(0.85, { duration: 200 }),
+      withTiming(0.7, { duration: 200, easing: Easing.in(Easing.quad) }),
     );
-    setShowParticles(true);
+
+    setTimeout(() => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      setShowEvolutionFlash(true);
+
+      flashOpacity.value = withSequence(
+        withTiming(1, { duration: 150 }),
+        withTiming(1, { duration: 300 }),
+        withTiming(0.6, { duration: 400 }),
+        withTiming(0, { duration: 600 }, (finished) => {
+          if (finished) {
+            runOnJS(setShowEvolutionFlash)(false);
+          }
+        })
+      );
+    }, 800);
+
+    setTimeout(() => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      setShowParticles(true);
+
+      companionScale.value = withSequence(
+        withSpring(1.3, { damping: 4, stiffness: 200 }),
+        withSpring(1, { damping: 8, stiffness: 100 }),
+      );
+    }, 1000);
+
     setTimeout(() => {
       debugForceEvolve();
-    }, 400);
-    setShowDebugMenu(false);
-  }, [debugForceEvolve, flashOpacity]);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }, 1200);
+
+    setTimeout(() => {
+      setShowEvolutionText(true);
+      evolutionTextOpacity.value = withSequence(
+        withTiming(1, { duration: 300 }),
+        withTiming(1, { duration: 1000 }),
+        withTiming(0, { duration: 500 }, (finished) => {
+          if (finished) {
+            runOnJS(setShowEvolutionText)(false);
+          }
+        })
+      );
+      evolutionTextScale.value = withSequence(
+        withSpring(1.1, { damping: 6, stiffness: 150 }),
+        withTiming(1, { duration: 200 }),
+        withTiming(1, { duration: 1000 }),
+        withTiming(0.8, { duration: 500 })
+      );
+    }, 1400);
+
+    setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium), 1100);
+    setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), 1300);
+    setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium), 1500);
+
+    setTimeout(() => {
+      setIsEvolving(false);
+    }, 3500);
+
+  }, [debugForceEvolve, flashOpacity, companionScale, evolutionTextOpacity, evolutionTextScale]);
 
   const flashStyle = useAnimatedStyle(() => ({
     opacity: flashOpacity.value,
+  }));
+
+  const companionAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: companionScale.value }],
+  }));
+
+  const evolutionTextStyle = useAnimatedStyle(() => ({
+    opacity: evolutionTextOpacity.value,
+    transform: [{ scale: evolutionTextScale.value }],
   }));
 
   // Calculate progress to next evolution
@@ -225,13 +380,27 @@ export default function HomeScreen() {
         {/* Companion Area - adjusted for tab bar overlay */}
         <View className="flex-1 items-center justify-center" style={{ marginBottom: 80 }}>
           <GestureDetector gesture={companionGesture}>
-            <View>
-              <NovellaCompanion evolutionStage={evolutionStage} isGlowing={isCompanionGlowing} />
-            </View>
+            <Animated.View style={companionAnimatedStyle}>
+              <NovellaCompanion evolutionStage={evolutionStage} isGlowing={isCompanionGlowing || isEvolving} />
+            </Animated.View>
           </GestureDetector>
 
+          {/* Evolution Text Overlay */}
+          {showEvolutionText && (
+            <Animated.View
+              style={[evolutionTextStyle, { position: 'absolute', alignItems: 'center' }]}
+            >
+              <Text className="text-4xl font-black text-white" style={{ textShadowColor: '#FFD700', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 20 }}>
+                EVOLVED!
+              </Text>
+              <Text className="text-lg text-yellow-400 mt-2 font-semibold">
+                Stage {evolutionStage}
+              </Text>
+            </Animated.View>
+          )}
+
           {/* Evolve Button */}
-          {canEvolve && (
+          {canEvolve && !isEvolving && (
             <Animated.View entering={FadeIn} exiting={FadeOut} className="absolute bottom-8">
               <Pressable
                 onPress={handleEvolve}
@@ -257,12 +426,19 @@ export default function HomeScreen() {
         <View style={{ height: 20 }} />
       </View>
 
-      {/* Evolution Flash */}
+      {/* Evolution Flash - now with golden glow */}
       {showEvolutionFlash && (
         <Animated.View
-          style={[StyleSheet.absoluteFillObject, flashStyle, { backgroundColor: 'white', zIndex: 99 }]}
+          style={[StyleSheet.absoluteFillObject, flashStyle, { zIndex: 99 }]}
           pointerEvents="none"
-        />
+        >
+          <LinearGradient
+            colors={['#FFFFFF', '#FFF8E1', '#FFD700']}
+            style={StyleSheet.absoluteFillObject}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+          />
+        </Animated.View>
       )}
 
       {/* Particle Explosion */}

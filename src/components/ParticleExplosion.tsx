@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo } from 'react';
-import { Dimensions, StyleSheet, Platform, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withDelay,
+  withSequence,
   Easing,
   runOnJS,
 } from 'react-native-reanimated';
@@ -20,6 +21,7 @@ interface Particle {
   color: string;
   size: number;
   delay: number;
+  layer: number; // For staggered explosions
 }
 
 interface ParticleExplosionProps {
@@ -30,22 +32,24 @@ interface ParticleExplosionProps {
   particleCount?: number;
 }
 
-const COLORS = ['#FFD700', '#FFA500', '#9B59B6', '#8E44AD', '#F39C12', '#E74C3C'];
+const COLORS = ['#FFD700', '#FFA500', '#9B59B6', '#8E44AD', '#F39C12', '#E74C3C', '#FFFFFF', '#FFE082'];
 
 export function ParticleExplosion({
   isActive,
   onComplete,
   centerX = SCREEN_WIDTH / 2,
   centerY = SCREEN_HEIGHT / 2,
-  particleCount = 40,
+  particleCount = 80, // Doubled particle count
 }: ParticleExplosionProps) {
   const opacity = useSharedValue(0);
   const progress = useSharedValue(0);
 
   const particles = useMemo<Particle[]>(() => {
     return Array.from({ length: particleCount }, (_, i) => {
-      const angle = (Math.PI * 2 * i) / particleCount + Math.random() * 0.5;
-      const speed = 150 + Math.random() * 200;
+      const layer = Math.floor(i / (particleCount / 3)); // 3 layers of particles
+      const angle = (Math.PI * 2 * i) / (particleCount / 3) + Math.random() * 0.8;
+      const baseSpeed = 120 + layer * 60; // Different speeds per layer
+      const speed = baseSpeed + Math.random() * 180;
       return {
         id: i,
         x: centerX,
@@ -53,8 +57,9 @@ export function ParticleExplosion({
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         color: COLORS[Math.floor(Math.random() * COLORS.length)],
-        size: 4 + Math.random() * 8,
-        delay: Math.random() * 100,
+        size: 5 + Math.random() * 10,
+        delay: layer * 80 + Math.random() * 60, // Staggered delays
+        layer,
       };
     });
   }, [centerX, centerY, particleCount]);
@@ -64,12 +69,12 @@ export function ParticleExplosion({
       opacity.value = 1;
       progress.value = 0;
       progress.value = withTiming(1, {
-        duration: 1200,
+        duration: 2000, // Longer duration
         easing: Easing.out(Easing.cubic),
       });
       opacity.value = withDelay(
-        800,
-        withTiming(0, { duration: 400 }, (finished) => {
+        1400,
+        withTiming(0, { duration: 600 }, (finished) => {
           if (finished && onComplete) {
             runOnJS(onComplete)();
           }
@@ -84,7 +89,6 @@ export function ParticleExplosion({
 
   if (!isActive) return null;
 
-  // Use simple View-based particles for all platforms (Skia has issues on web)
   return (
     <Animated.View style={[styles.container, animatedStyle]} pointerEvents="none">
       {particles.map((particle) => (
@@ -105,13 +109,20 @@ interface AnimatedParticleViewProps {
 
 function AnimatedParticleView({ particle, progress }: AnimatedParticleViewProps) {
   const animatedStyle = useAnimatedStyle(() => {
-    const x = particle.x + particle.vx * progress.value;
-    const y = particle.y + particle.vy * progress.value + 100 * progress.value * progress.value;
-    const currentSize = particle.size * (1 - progress.value * 0.5);
-    const currentOpacity = 1 - progress.value;
+    // Stagger the start based on delay
+    const delayFactor = particle.delay / 200;
+    const adjustedProgress = Math.max(0, Math.min(1, (progress.value - delayFactor) / (1 - delayFactor)));
+
+    const x = particle.x + particle.vx * adjustedProgress;
+    const y = particle.y + particle.vy * adjustedProgress + 80 * adjustedProgress * adjustedProgress; // Gravity effect
+    const currentSize = particle.size * (1 - adjustedProgress * 0.6);
+    const currentOpacity = 1 - adjustedProgress * 0.9;
+
+    // Add slight rotation for sparkle effect
+    const rotation = adjustedProgress * 360 * (particle.layer + 1);
 
     return {
-      position: 'absolute',
+      position: 'absolute' as const,
       left: x - currentSize / 2,
       top: y - currentSize / 2,
       width: currentSize,
@@ -121,8 +132,9 @@ function AnimatedParticleView({ particle, progress }: AnimatedParticleViewProps)
       opacity: currentOpacity,
       shadowColor: particle.color,
       shadowOffset: { width: 0, height: 0 },
-      shadowOpacity: 0.8,
-      shadowRadius: 4,
+      shadowOpacity: 1,
+      shadowRadius: 8,
+      transform: [{ rotate: `${rotation}deg` }],
     };
   });
 
