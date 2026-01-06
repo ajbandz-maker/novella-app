@@ -11,15 +11,12 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   withSequence,
-  withDelay,
   withSpring,
-  withDecay,
   Easing,
   runOnJS,
   FadeIn,
   FadeOut,
   useFrameCallback,
-  useDerivedValue,
   cancelAnimation,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -249,17 +246,60 @@ export default function HomeScreen() {
     setShowParticles(false);
   }, []);
 
-  // Boundary helper for edge bounce
-  const clampWithBounce = useCallback((value: number, min: number, max: number, velocity: number) => {
-    'worklet';
-    if (value < min) {
-      return { value: min, velocity: -velocity * 0.6 }; // Bounce with energy loss
+  // Physics boundaries
+  const maxX = (SCREEN_WIDTH - COMPANION_SIZE) / 2 + 20;
+  const maxY = 120;
+
+  // Track if physics simulation is running
+  const isFlicking = useSharedValue(false);
+
+  // Physics simulation for bounce effect
+  useFrameCallback((frameInfo) => {
+    if (!isFlicking.value) return;
+
+    const friction = 0.98;
+    const bounceDamping = 0.7;
+    const minVelocity = 5;
+
+    // Apply friction to velocity
+    velocityX.value *= friction;
+    velocityY.value *= friction;
+
+    // Update position based on velocity (scale by ~16ms frame time)
+    const dt = 0.016;
+    companionX.value += velocityX.value * dt;
+    companionY.value += velocityY.value * dt;
+
+    // Bounce off edges
+    if (companionX.value < -maxX) {
+      companionX.value = -maxX;
+      velocityX.value = -velocityX.value * bounceDamping;
+      runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
+    } else if (companionX.value > maxX) {
+      companionX.value = maxX;
+      velocityX.value = -velocityX.value * bounceDamping;
+      runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
     }
-    if (value > max) {
-      return { value: max, velocity: -velocity * 0.6 };
+
+    if (companionY.value < -maxY) {
+      companionY.value = -maxY;
+      velocityY.value = -velocityY.value * bounceDamping;
+      runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
+    } else if (companionY.value > maxY) {
+      companionY.value = maxY;
+      velocityY.value = -velocityY.value * bounceDamping;
+      runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
     }
-    return { value, velocity };
-  }, []);
+
+    // Stop simulation when velocity is very low
+    const speed = Math.sqrt(velocityX.value * velocityX.value + velocityY.value * velocityY.value);
+    if (speed < minVelocity) {
+      isFlicking.value = false;
+      // Gently spring back toward center
+      companionX.value = withSpring(0, { damping: 20, stiffness: 50 });
+      companionY.value = withSpring(0, { damping: 20, stiffness: 50 });
+    }
+  });
 
   // Pan gesture for flick physics
   const savedX = useSharedValue(0);
@@ -267,7 +307,8 @@ export default function HomeScreen() {
 
   const panGesture = Gesture.Pan()
     .onStart(() => {
-      // Cancel any ongoing decay animations and save current position
+      // Stop physics simulation and cancel animations
+      isFlicking.value = false;
       cancelAnimation(companionX);
       cancelAnimation(companionY);
       savedX.value = companionX.value;
@@ -287,35 +328,21 @@ export default function HomeScreen() {
     .onEnd((e) => {
       runOnJS(setIsPetting)(false);
 
-      // Apply decay with velocity for flick
-      const maxX = (SCREEN_WIDTH - COMPANION_SIZE) / 2;
-      const maxY = 100; // Limit vertical movement
-
-      // Use withDecay for momentum, but we'll handle bouncing manually
+      // Set velocity and start physics simulation
       velocityX.value = e.velocityX;
       velocityY.value = e.velocityY;
 
-      // Apply decay animation with clamping
-      companionX.value = withDecay({
-        velocity: e.velocityX,
-        deceleration: 0.985,
-        clamp: [-maxX, maxX],
-        rubberBandEffect: true,
-        rubberBandFactor: 0.6,
-      });
-
-      companionY.value = withDecay({
-        velocity: e.velocityY,
-        deceleration: 0.985,
-        clamp: [-maxY, maxY],
-        rubberBandEffect: true,
-        rubberBandFactor: 0.6,
-      });
-
-      // Haptic feedback on release based on velocity
+      // Only start flicking if there's meaningful velocity
       const speed = Math.sqrt(e.velocityX * e.velocityX + e.velocityY * e.velocityY);
-      if (speed > 500) {
-        runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
+      if (speed > 100) {
+        isFlicking.value = true;
+        if (speed > 500) {
+          runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
+        }
+      } else {
+        // Gently spring back to center
+        companionX.value = withSpring(0, { damping: 15, stiffness: 80 });
+        companionY.value = withSpring(0, { damping: 15, stiffness: 80 });
       }
     });
 
